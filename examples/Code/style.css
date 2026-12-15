@@ -1,0 +1,15 @@
+body {
+  margin: 5%;
+  background: #13191f;
+  color: #e2e8ee;
+  font: 20px/1.6 system-ui, sans-serif;
+}
+
+/* ! Eine Klasse hat Vorrang vor dem Elementselektor. */
+.hinweis {
+  color: #ffba78;
+}
+
+p {
+  color: #a6d9cd;
+}

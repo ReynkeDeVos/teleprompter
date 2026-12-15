@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<style>
+:root {
+    --soft: color-mix(in srgb, var(--foreground) 76%, var(--background));
+    --line: color-mix(in srgb, var(--foreground) 18%, transparent);
+    --panel: color-mix(in srgb, var(--foreground) 7%, var(--background));
+    scrollbar-color: var(--line) transparent;
+    scrollbar-width: thin;
+    color: var(--foreground);
+    background-color: var(--background);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, Ubuntu, "Droid Sans", sans-serif;
+    overflow-wrap: break-word;
+}
+:root.light { --panel: color-mix(in srgb, var(--foreground) 5%, var(--background)); }
+::selection { background: color-mix(in srgb, var(--accent) 36%, transparent) }
+/* Only the start of the document needs space for the floating toolbar. */
+body::before { content: ""; display: block; height: var(--top-inset, 0) }
+body { margin: 0; padding: 1em clamp(18px, 6vw, 52px) 40vh; }
+h1,h2,h3,h4,h5,h6 { font-weight: 600; margin: 1.25em 0 .55em; line-height: 1.25; text-wrap: balance }
+body > :first-child { margin-top: 0 }
+h1 { font-size: 2em; padding-bottom: .3em; border-bottom: 1px solid var(--line) }
+h2 { font-size: 1.5em }
+h3 { font-size: 1.25em }
+h4 { font-size: 1em }
+h5 { font-size: .875em }
+h6 { font-size: .85em }
+p { margin: 0 0 1em }
+ul,ol,li p,table { margin: 0 0 .7em }
+:is(ul,ol) :is(ul,ol):first-child { margin-bottom: 0 }
+hr { border: 0; height: 1px; border-bottom: 1px solid var(--line) }
+blockquote {
+    margin: 0 0 1em; padding: .6em 1em;
+    background: var(--quote, var(--panel));
+    border-left: 3px solid var(--accent);
+}
+blockquote > :first-child { margin-top: 0 }
+blockquote > :last-child { margin-bottom: 0 }
+.link[href] { color: var(--accent); text-underline-offset: .18em }
+.link[href]:hover { text-decoration-thickness: 2px }
+table { border-collapse: collapse; display: block; overflow: auto }
+th,td { padding: 5px 10px }
+th { text-align: left; border-bottom: 1px solid light-dark(#000b, #fffb) }
+tbody tr + tr td { border-top: 1px solid var(--line) }
+code,pre { font-family: var(--snippet-font, "JetBrainsMono NF"), "JetBrainsMono Nerd Font", "GeistMono NF", "Droid Sans Mono", monospace }
+pre[data-lang] { --snippet-font: var(--code-font) }
+code { font-size: 1em; line-height: 1.357 }
+:not(pre) > code { border-radius: 4px; background: var(--line); padding: 1px 3px }
+pre {
+    background: var(--panel); margin: 0 0 1em; padding: clamp(10px, 3vw, 16px); font-size: 1em;
+    border: 1px solid var(--widget-border, var(--line)); border-radius: 3px;
+    white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; overflow: auto;
+}
+pre code { display: block }
+body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18em / 14) }
+.source pre { background: transparent; padding: 0; border: 0; font-size: .91em }
+.source pre code { font-size: 1.04em; line-height: 1.6 }
+.k,::highlight(k) { color: var(--syntax-keyword, var(--magenta)) }
+.kn,::highlight(kn) { color: var(--syntax-import, var(--magenta)) }
+.kt,::highlight(kt) { color: var(--syntax-type, var(--magenta)) }
+.nf,::highlight(nf) { color: var(--syntax-function, var(--blue)) }
+.nb,::highlight(nb) { color: var(--syntax-function-defaultLibrary, var(--blue)) }
+.nd,::highlight(nd) { color: var(--syntax-decorator, var(--blue)) }
+.nc,::highlight(nc) { color: var(--syntax-class, var(--yellow)) }
+.nn,::highlight(nn) { color: var(--syntax-namespace, var(--yellow)) }
+.n,::highlight(n) { color: var(--syntax-variable, var(--foreground)) }
+.nt,::highlight(nt) { color: var(--syntax-tag, var(--yellow)) }
+.na,::highlight(na) { color: var(--syntax-attribute, var(--yellow)) }
+.mi,::highlight(mi) { color: var(--syntax-number, var(--orange)) }
+.kc,::highlight(kc) { color: var(--syntax-boolean, var(--orange)) }
+.se,::highlight(se) { color: var(--syntax-escape, var(--orange)) }
+.s,::highlight(s) { color: var(--syntax-string, var(--green)) }
+.sr,::highlight(sr) { color: var(--syntax-regexp, var(--syntax-string, var(--green))) }
+.o,::highlight(o) { color: var(--syntax-operator, var(--soft)) }
+.p,::highlight(p) { color: var(--syntax-punctuation, var(--soft)) }
+.c,::highlight(c) { color: var(--syntax-comment, color-mix(in srgb, var(--foreground) 68%, var(--background))); font-style: italic }
+.bc-heading,::highlight(bc-heading) { color: light-dark(#087140,#36cd85); font-weight: bold }
+.bc-alert,::highlight(bc-alert) { color: light-dark(#bd290c,#ff7158) }
+.bc-question,::highlight(bc-question) { color: light-dark(#0a629d,#61b6f0) }
+.bc-strike,::highlight(bc-strike) { color: var(--soft); text-decoration: line-through }
+.bc-todo,::highlight(bc-todo) { color: light-dark(#994800,#ffa533) }
+.bc-highlight,::highlight(bc-highlight) { color: light-dark(#3c701e,#a5d682) }
+.bc-bug,::highlight(bc-bug) { color: light-dark(#a20a55,#ff74b9); text-decoration: underline; font-weight: bold; background: #fda7df20 }
+.bc-hack,::highlight(bc-hack) { color: light-dark(#6f3485,#ce98ee); font-style: italic; font-weight: bold; background: #9b59b620 }
+.bc-fix,::highlight(bc-fix) { color: light-dark(#a21850,#fd8bb4); font-weight: bold; background: #fd79a820 }
+/* VS Code Light and Dark 2026 workbench and TextMate colors, mapped to Pygments tokens. */
+:root.vscode {
+    --panel: light-dark(#ececec, #242526);
+    --line: light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 18%));
+    --widget-border: light-dark(#e2e2e5, #2a2b2c);
+    --quote: light-dark(#eaeaea, #242526);
+    --soft: light-dark(#202020, #bfbfbf);
+}
+.vscode ::selection { background: light-dark(#0069cc40, #276782dd) }
+.vscode :is(h1,h2,h3,h4,h5,h6) { margin: 24px 0 16px; text-wrap: wrap }
+.vscode h1, .vscode body > :first-child { margin-top: 0 }
+.vscode h2 { padding-bottom: .3em; border-bottom: 1px solid var(--line) }
+.vscode p { margin-bottom: 16px }
+.vscode li p { margin-bottom: .7em }
+.vscode body:not(.source) pre { padding: 16px }
+.vscode blockquote {
+    padding: 0 16px 0 10px; margin: 0 0 16px; border-radius: 2px;
+    border-left: 5px solid light-dark(#f0f1f2, #2a2b2c);
+}
+.vscode blockquote > :last-child { margin-bottom: 0 }
+.vscode :not(pre) > code {
+    color: light-dark(#3b3b3b, #8c8c8c);
+    background: light-dark(#0000001f, #262626);
+    padding: .1em .2em;
+}
+.vscode .link[href] { text-decoration: none }
+.vscode .link[href]:hover { text-decoration: underline; color: light-dark(#0069cc, #53a5ca) }
+.vscode body {
+    --syntax-function: light-dark(#8250df, #d2a8ff);
+    --syntax-variable: light-dark(#1f2328, #c9d1d9);
+    --syntax-attribute: var(--syntax-variable);
+    --syntax-tag: var(--cyan);
+    --syntax-escape: var(--magenta);
+    --syntax-operator: var(--magenta);
+    --syntax-punctuation: var(--foreground);
+    --syntax-comment: light-dark(#6e7781, #8b949e);
+}
+.vscode .source .c { font-style: normal }
+/* VS Code uses a separate palette for Markdown snippets. */
+.vscode body:not(.source) {
+    --magenta: light-dark(#0000ff, #569cd6);
+    --blue: light-dark(#007acc, #4ec9b0);
+    --orange: light-dark(#008000, #b8d7a3);
+    --green: light-dark(#a31515, #d69d85);
+    --yellow: var(--orange);
+    --syntax-function: light-dark(#808080, #dcdcdc);
+    --syntax-type: light-dark(#a31515, #4ec9b0);
+    --syntax-boolean: light-dark(#a31515, #569cd6);
+    --syntax-operator: var(--foreground);
+    --syntax-variable: var(--foreground);
+    --syntax-tag: var(--magenta);
+    --syntax-attribute: light-dark(#a31515, #9cdcfe);
+    --syntax-decorator: light-dark(#2b91af, #9b9b9b);
+    --syntax-escape: var(--green);
+    --syntax-regexp: light-dark(#811f3f, #9a5334);
+    --syntax-comment: light-dark(#008000, #57a64a);
+}
+.vscode body:not(.source) pre[data-lang^="json" i] { --syntax-tag: light-dark(#f00, #9cdcfe) }
+</style>
+<script src="reader.js"></script><body></body>
+</html>

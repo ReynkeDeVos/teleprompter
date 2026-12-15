@@ -1,0 +1,111 @@
+const positions = new Map()
+function loadPositions(saved) {
+    for (const [file, position] of Object.entries(saved)) positions.set(file, position.map(Number))
+}
+function snapshot() {
+    savePosition()
+    return Object.fromEntries(positions)
+}
+let currentFile = ""
+function forgetPosition(path) {
+    positions.delete(path)
+    if (currentFile === path) currentFile = ""
+}
+function savePosition() {
+    if (!currentFile) return
+    if (!scrollY) { positions.delete(currentFile); return }
+    const blocks = document.body.children
+    let i = 0, end = blocks.length
+    while (end - i > 1) {
+        const mid = (i + end) >> 1
+        if (blocks[mid].offsetTop <= scrollY) i = mid
+        else end = mid
+    }
+    positions.set(currentFile, [i, scrollY - (blocks[i]?.offsetTop || 0), scrollY])
+}
+function restorePosition() {
+    const pos = positions.get(currentFile)
+    if (!pos) return scrollTo(0, 0)
+    const block = document.body.children[pos[0]]
+    scrollTo(0, block ? block.offsetTop + pos[1] : pos[2])
+}
+let revision, pieces, first, last
+function render(path, html, style, page) {
+    revision = page
+    CSS.highlights.clear()
+    first = last = 0
+    savePosition()
+    currentFile = path
+    document.body.classList.toggle("source", !/\.(md|markdown|mdx|mdown|mkd)$/i.test(path))
+    document.body.innerHTML = html
+    pieces = document.querySelectorAll("code[data-lazy] > span")
+    applyStyle(...style)
+    restorePosition()
+    return pieces.length > 0
+}
+function stylePage(path, style) {
+    // A tab switch can update the zoom while the previous document is still visible.
+    if (path !== currentFile) return
+    savePosition()
+    applyStyle(...style)
+    restorePosition()
+}
+function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset) {
+    const root = document.documentElement
+    // A previous theme may have supplied additional syntax colors.
+    root.style.cssText = ""
+    for (const [name,color] of Object.entries(colors)) root.style.setProperty("--" + name, color)
+    root.classList.toggle("vscode", vscode)
+    root.style.colorScheme = light ? "light" : "dark"
+    root.classList.toggle("light", light)
+    root.style.fontSize = size + "px"
+    root.style.setProperty("--top-inset", topInset + "px")
+    document.body.style.fontFamily = textFont ? JSON.stringify(textFont) + ", system-ui, sans-serif" : ""
+    root.style.setProperty("--code-font", codeFont ? JSON.stringify(codeFont) : "")
+}
+
+// Inline chunks preserve wrapping and cross-boundary Find matches, even in minified files.
+function visibleCode(page) {
+    if (revision !== page || !pieces.length) return ""
+    let lo = 0, hi = pieces.length
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (pieces[mid].getBoundingClientRect().bottom < -innerHeight) lo = mid + 1
+        else hi = mid
+    }
+    while (hi < pieces.length && pieces[hi].getBoundingClientRect().top < 2 * innerHeight) ++hi
+    if (first === lo && last === hi) return ""
+    first = lo
+    last = hi
+    const blocks = [], sections = []
+    for (let i = first; i < last;) {
+        const code = pieces[i].parentNode
+        if (code.start === undefined) {
+            code.start = i - Array.prototype.indexOf.call(code.children, pieces[i])
+            blocks.push([code.start, code.dataset.lazy, code.textContent])
+        }
+        const end = Math.min(last, code.start + code.childElementCount)
+        sections.push([code.start, i - code.start, end - code.start])
+        i = end
+    }
+    if (!sections.length) CSS.highlights.clear()
+    return JSON.stringify({page, window: [first, last], blocks, sections})
+}
+
+function paintCode(page, lo, hi, runs) {
+    if (revision !== page || first !== lo || last !== hi) return
+    const groups = new Map()
+    for (const [index, tokens] of runs.entries()) {
+        const node = pieces[lo + index].firstChild
+        for (let i = 0; i < tokens.length; i += 3) {
+            const name = tokens[i]
+            if (!groups.has(name)) groups.set(name, new Highlight())
+            groups.get(name).add(new StaticRange({
+                startContainer: node, startOffset: tokens[i + 1],
+                endContainer: node, endOffset: tokens[i + 2]
+            }))
+        }
+    }
+    CSS.highlights.clear()
+    for (const [name, group] of groups) CSS.highlights.set(name, group)
+}

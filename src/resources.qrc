@@ -1,0 +1,26 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="teleprompter.svg">../share/teleprompter.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file>i18n/de.json</file>
+        <file>render.py</file>
+        <file>reader.html</file>
+        <file>reader.js</file>
+        <file>FontPicker.qml</file>
+        <file>material/csharp.svg</file>
+        <file>material/css.svg</file>
+        <file>material/html.svg</file>
+        <file>material/document.svg</file>
+        <file>material/file.svg</file>
+        <file>material/folder-open.svg</file>
+        <file>material/folder.svg</file>
+        <file>material/javascript.svg</file>
+        <file>material/json.svg</file>
+        <file>material/markdown.svg</file>
+        <file>material/python.svg</file>
+        <file>material/react.svg</file>
+        <file>material/react_ts.svg</file>
+        <file>material/typescript.svg</file>
+    </qresource>
+</RCC>

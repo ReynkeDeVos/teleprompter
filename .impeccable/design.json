@@ -1,0 +1,357 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T18:22:05Z",
+  "title": "Design System: Teleprompter",
+  "extensions": {
+    "colorMeta": {
+      "fallback-accent": {
+        "role": "primary",
+        "displayName": "System accent fallback",
+        "canonical": "#FFD60A",
+        "tonalRamp": [
+          "#0f0b01",
+          "#2c2303",
+          "#504100",
+          "#756212",
+          "#9a8118",
+          "#c5a513",
+          "#dcca89",
+          "#f4efdb"
+        ]
+      },
+      "fallback-page": {
+        "role": "neutral",
+        "displayName": "Reading background fallback",
+        "canonical": "#0e0e10",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242425",
+          "#424244",
+          "#636365",
+          "#838386",
+          "#a7a7aa",
+          "#cacacc",
+          "#eeeeef"
+        ]
+      },
+      "fallback-text": {
+        "role": "neutral",
+        "displayName": "Reading text fallback",
+        "canonical": "#e6e6e9",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242425",
+          "#424244",
+          "#636365",
+          "#838385",
+          "#a7a7aa",
+          "#cacacc",
+          "#eeeeef"
+        ]
+      },
+      "dark-accent": {
+        "role": "primary",
+        "displayName": "Dark accent",
+        "canonical": "#48A0C7",
+        "tonalRamp": [
+          "#010d14",
+          "#052836",
+          "#044962",
+          "#186c8d",
+          "#348eb4",
+          "#6fb2d2",
+          "#abd1e5",
+          "#e5f1f7"
+        ]
+      },
+      "dark-page": {
+        "role": "neutral",
+        "displayName": "Dark reading background",
+        "canonical": "#121314",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#414244",
+          "#626365",
+          "#828385",
+          "#a7a8a9",
+          "#cacacb",
+          "#eeeeef"
+        ]
+      },
+      "dark-text": {
+        "role": "neutral",
+        "displayName": "Dark reading text",
+        "canonical": "#BBBEBF",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232425",
+          "#404344",
+          "#616465",
+          "#818485",
+          "#a6a8a9",
+          "#c9cbcb",
+          "#eeeeef"
+        ]
+      },
+      "dark-controls": {
+        "role": "neutral",
+        "displayName": "Dark control text",
+        "canonical": "#bfbfbf",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#424242",
+          "#636363",
+          "#838383",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "dark-sidebar": {
+        "role": "neutral",
+        "displayName": "Dark sidebar",
+        "canonical": "#191a1b",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#414244",
+          "#626365",
+          "#828385",
+          "#a7a8a9",
+          "#cacacb",
+          "#eeeeef"
+        ]
+      },
+      "dark-code": {
+        "role": "neutral",
+        "displayName": "Dark code background",
+        "canonical": "#242526",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#232425",
+          "#414244",
+          "#626364",
+          "#828384",
+          "#a7a8a9",
+          "#cacacb",
+          "#eeeeef"
+        ]
+      },
+      "light-accent": {
+        "role": "primary",
+        "displayName": "Light accent",
+        "canonical": "#0069cc",
+        "tonalRamp": [
+          "#010b1e",
+          "#032349",
+          "#0c427d",
+          "#0e62b9",
+          "#2a83e8",
+          "#67aafe",
+          "#aacefb",
+          "#e4f0fe"
+        ]
+      },
+      "light-page": {
+        "role": "neutral",
+        "displayName": "Light reading background",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#424242",
+          "#636363",
+          "#838383",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "light-text": {
+        "role": "neutral",
+        "displayName": "Light reading text",
+        "canonical": "#202020",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#424242",
+          "#636363",
+          "#838383",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "light-sidebar": {
+        "role": "neutral",
+        "displayName": "Light sidebar",
+        "canonical": "#fafafd",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242425",
+          "#424244",
+          "#636365",
+          "#838385",
+          "#a7a7aa",
+          "#cacacc",
+          "#eeeeef"
+        ]
+      },
+      "light-code": {
+        "role": "neutral",
+        "displayName": "Light code background",
+        "canonical": "#ececec",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#424242",
+          "#636363",
+          "#838383",
+          "#a8a8a8",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Body",
+        "purpose": "The lecture at 100% zoom."
+      },
+      "title": {
+        "displayName": "Lecture title",
+        "purpose": "First-level Markdown headings."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Second-level Markdown headings."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Fenced and inline examples."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "File tree and reading settings."
+      },
+      "tab": {
+        "displayName": "Tab",
+        "purpose": "Tabs and zoom percentage."
+      }
+    },
+    "motion": [
+      {
+        "name": "reveal",
+        "value": "150ms",
+        "purpose": "Reveal the toolbar and tabs with Qt InOutQuad easing."
+      },
+      {
+        "name": "hide-delay",
+        "value": "1800ms",
+        "purpose": "Wait after leaving the toolbar before fading."
+      },
+      {
+        "name": "hide",
+        "value": "320ms",
+        "purpose": "Fade the toolbar and tabs with Qt InOutQuad easing."
+      },
+      {
+        "name": "tooltip-delay",
+        "value": "550ms",
+        "purpose": "Show the tool hint on hover or keyboard focus."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "single-filename",
+        "value": "520px"
+      },
+      {
+        "name": "compact",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Zoom controls",
+      "kind": "button",
+      "refersTo": "tool",
+      "description": "The two buttons change zoom by ten percentage points. The middle button resets the current tab.",
+      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><button class=\"ds-tool\" aria-label=\"Zoom out\"><svg width=\"20\" height=\"20\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/></svg></button><button class=\"ds-tool ds-zoom\" aria-label=\"Reset zoom\">100%</button><button class=\"ds-tool\" aria-label=\"Zoom in\"><svg width=\"20\" height=\"20\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M12 5v14\"/></svg></button></div>",
+      "css": ".ds-tool{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:5px;padding:0;background:transparent;color:#8c8c8c}.ds-tool:hover,.ds-tool:active{color:#bfbfbf;background:rgb(191 191 191 / 8%)}.ds-tool:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}.ds-tool:disabled{opacity:.35}.ds-zoom{width:54px;font:13px Inter,sans-serif}"
+    },
+    {
+      "name": "Active file tab",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "The active tab pairs a semibold filename with a separate close button.",
+      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><div class=\"ds-tab\"><button class=\"ds-name\" aria-current=\"page\">01-Funktionen.md</button><button class=\"ds-tool\" aria-label=\"Close 01-Funktionen.md\"><svg width=\"24\" height=\"24\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 8l8 8M16 8l-8 8\"/></svg></button></div></div>",
+      "css": ".ds-tool{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:5px;padding:0;background:transparent;color:#8c8c8c}.ds-tool:hover,.ds-tool:active{color:#bfbfbf;background:rgb(191 191 191 / 8%)}.ds-tool:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}.ds-tool:disabled{opacity:.35}.ds-tab{display:flex;align-items:center;background:rgb(72 160 199 / 20%);border-radius:4px;padding-right:4px}.ds-name{border:0;background:none;color:#bfbfbf;text-align:left;height:34px;width:148px;padding:0 10px;font:600 13px Inter,sans-serif}.ds-tab .ds-tool{width:24px;height:24px;border-radius:4px}.ds-name:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}.ds-name:hover,.ds-name:active{color:#bfbfbf}"
+    },
+    {
+      "name": "Selected file",
+      "kind": "nav",
+      "refersTo": "file-row",
+      "description": "The tree and active tab show the same filename. Focus can move separately.",
+      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><button class=\"ds-file\" aria-current=\"page\"><svg aria-hidden=\"true\" width=\"19\" height=\"19\" viewBox=\"0 0 32 32\"><path fill=\"#42a5f5\" d=\"m14 10-4 3.5L6 10H4v12h4v-6l2 2 2-2v6h4V10zm12 6v-6h-4v6h-4l6 8 6-8z\"/></svg>01-Funktionen.md</button></div>",
+      "css": ".ds-file{display:flex;align-items:center;gap:9px;padding:0 9px;width:100%;height:34px;border:0;border-radius:4px;color:#ededed;background:rgb(72 160 199 / 26%);font:600 14px Inter,sans-serif}.ds-file:hover,.ds-file:active{background:rgb(72 160 199 / 34%)}.ds-file:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}"
+    },
+    {
+      "name": "Find in document",
+      "kind": "input",
+      "refersTo": "find",
+      "description": "A search with no results keeps the query visible and disables both arrows.",
+      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><input class=\"ds-find\" aria-label=\"Find in document\" value=\"xyz\"><span class=\"ds-count\">No matches</span><button disabled class=\"ds-tool\" aria-label=\"Previous match\"><svg width=\"20\" height=\"20\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 15l7-7 7 7\"/></svg></button><button disabled class=\"ds-tool\" aria-label=\"Next match\"><svg width=\"20\" height=\"20\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 9l7 7 7-7\"/></svg></button></div>",
+      "css": ".ds-tool{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:5px;padding:0;background:transparent;color:#8c8c8c}.ds-tool:hover,.ds-tool:active{color:#bfbfbf;background:rgb(191 191 191 / 8%)}.ds-tool:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}.ds-tool:disabled{opacity:.35}.ds-find{flex:1;min-width:0;background:transparent;border:1px solid #8c8c8c;border-radius:4px;color:#bfbfbf;font:16px Inter,sans-serif;padding:16px}.ds-find:hover{border-color:#bfbfbf}.ds-find:focus-visible,.ds-find:active{outline:2px solid #48a0c7;outline-offset:-2px}.ds-count{white-space:nowrap;margin:0 4px;color:#8c8c8c;font:14px Inter,sans-serif}.ds-tool{flex-shrink:0}"
+    },
+    {
+      "name": "Code with a teaching cue",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Markdown preview in VS Code Dark 2026. A question remains distinct from the example.",
+      "html": "<pre class=\"ds-code\"><code><span class=\"ds-question\"># ? Wann wird rabatt aufgerufen?</span>\n<span class=\"ds-call\">print</span>(<span class=\"ds-call\">list</span>(<span class=\"ds-call\">map</span>(rabatt, preise)))</code></pre>",
+      "css": ".ds-code{margin:0 0 1em;padding:clamp(10px,3vw,16px);border:1px solid #2a2b2c;border-radius:3px;background:#242526;color:#bbbebf;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}.ds-code code{display:block;font:14px/1.357 \"JetBrainsMono NF\",\"JetBrainsMono Nerd Font\",\"GeistMono NF\",\"Droid Sans Mono\",monospace}.ds-call{color:#4ec9b0}.ds-question{color:#61b6f0}"
+    },
+    {
+      "name": "Lecture note",
+      "kind": "custom",
+      "refersTo": "quote",
+      "description": "Markdown blockquotes separate stage directions from the spoken text.",
+      "html": "<blockquote class=\"ds-quote\">Wechsel zur Live-Demo. Jetzt die Klammern hinter <code>rabatt</code> ergänzen und den Fehler gemeinsam lesen.</blockquote>",
+      "css": ".ds-quote{font:14px/1.6 system-ui,sans-serif;padding:.6em 1em;margin:0 0 1em;color:#bbbebf;background:#242526;border-left:3px solid #48a0c7}.ds-quote code{font:1em/1.357 \"JetBrainsMono NF\",monospace;border-radius:4px;color:#c9d1d9;background:#ffffff12;padding:1px 3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The lecturer’s script",
+    "overview": "Keep the reading view quiet and text-led. Follow the Markdown previews in VS Code and Zed, with the minimal controls of Omawrite. The lecturer should be able to glance from a spoken passage to a formatted example and back without losing the line.\n\nThe toolbar and tabs recede together. Moving the pointer into the top 14px reveals them in 150ms. After the pointer leaves, wait 1.8 seconds and fade them out over 320ms. Use Qt’s InOutQuad easing in both directions. Keep the tree and document stationary. Z toggles automatic hiding independently of the sidebar. F11 leaves only the script in full screen, where the tree opens over the page to preserve line breaks.",
+    "keyCharacteristics": [
+      "Flat, compact controls around a flowing document.",
+      "The same filename in the title or active tab and the selected tree row.",
+      "One zoom level per document, with separate font choices for prose and code.",
+      "Teaching cues that remain distinct from syntax."
+    ],
+    "rules": [
+      {
+        "name": "The Teaching Cue Rule",
+        "body": "Keep the tag visible so the lecturer can recognize a question or warning even when syntax uses a similar color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reading Position Rule",
+        "body": "Revealing the toolbar must leave the folder name and first line clear without shifting the tree or the document.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do check the first heading and folder name with the toolbar both visible and hidden.",
+      "Do check teaching cues in both a Markdown fence and the corresponding source file."
+    ],
+    "donts": [
+      "Don't reveal the toolbar on scroll or tab changes.",
+      "Don't rewrap the script when opening the full-screen file tree."
+    ]
+  }
+}
