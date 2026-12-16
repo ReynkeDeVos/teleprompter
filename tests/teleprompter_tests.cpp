@@ -539,7 +539,10 @@ private slots:
                       "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
                       "```http\nOPTIONS /posts\nOrigin: https://example.com\n```\n\n"
                       "```bash\n# ! Demo\ncurl \"$HOST\"\n```\n\n"
-                      "```cs\n// Demo\napp.UseCors(\"Frontend\");\n```\n\n"
+                      "```cs\n// Demo\napp.UseCors(\"Frontend\");\napp.Run(ctx => Task.FromResult(ctx));\n```\n\n"
+                      "```js\nconst count = 1;\n```\n\n```ts\nlet name: string;\n```\n\n"
+                      "```html\n<p id=\"demo\">Text</p>\n```\n\n```css\n.demo { color: red }\n```\n\n"
+                      "```json\n{\"ok\": true}\n```\n\n"
                       + paragraphs + "## Lecture\n\n" + paragraphs));
         backend.open(library.filePath("Book.md"));
 
@@ -597,7 +600,7 @@ private slots:
         };
         const auto start = point("blockquote p", 10);
         const auto end = point("pre code", 65);
-        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy[aria-label=\"Copy code\"]').length"), 4.);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy[aria-label=\"Copy code\"]').length"), 9.);
         const auto copyOpacity = "Number(getComputedStyle(document.querySelector('.copy')).opacity)";
         QTest::mouseMove(window, end);
         QTRY_COMPARE(measure(page, copyOpacity), 1.);
@@ -880,12 +883,39 @@ private slots:
         QTRY_COMPARE(window->color(), QColor("#ffffff"));
         QCOMPARE(panel->property("color").value<QColor>(), QColor("#fafafd"));
         QTRY_COMPARE(measure(page, "Number(getComputedStyle(document.body).color === 'rgb(32, 32, 32)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .mi')).color === 'rgb(5, 80, 174)')"), 1.);
+        // VS Code 1.151, including the inherited Plus and VS token rules.
+        auto checkSyntax = [&](bool dark) {
+            auto check = [&](QString selector, int lightColor, int darkColor) {
+                const auto script = QString(R"(
+                    getComputedStyle(document.querySelector('pre%1')).color.match(/\d+/g)
+                        .reduce((rgb, n) => (rgb << 8) | Number(n), 0)
+                )").arg(selector);
+                QCOMPARE(measure(page, script), double(dark ? darkColor : lightColor));
+            };
+            check("[data-lang=py] .mi", 0x098658, 0xb5cea8);
+            check("[data-lang=py] .nb", 0x795e26, 0xdcdcaa);
+            check("[data-lang=py] .flow", 0xaf00db, 0xc586c0);
+            check("[data-lang=py] .o", 0x000000, 0xd4d4d4);
+            check("[data-lang=py] .bracket0", 0x0431fa, 0xffd700);
+            check("[data-lang=cs] .bracket1", 0x319331, 0xda70d6);
+            check("[data-lang=cs] .parameter", 0x953800, 0xffa657);
+            check("[data-lang=cs] .type-name", 0x267f99, 0x4ec9b0);
+            check("[data-lang=cs] .nf", 0x8250df, 0xd2a8ff);
+            check("[data-lang=bash] .command", 0x953800, 0xffa657);
+            check("[data-lang=js] .constant", 0x0550ae, 0x79c0ff);
+            check("[data-lang=ts] .type-name", 0x267f99, 0x4ec9b0);
+            check("[data-lang=html] .na", 0xe50000, 0x9cdcfe);
+            check("[data-lang=html] .html-string", 0x0000ff, 0xa5d6ff);
+            check("[data-lang=css] .selector", 0x800000, 0xd7ba7d);
+            check("[data-lang=css] .css-value", 0x0451a5, 0xce9178);
+            check("[data-lang=json] .nt", 0x116329, 0x7ee787);
+            check("[data-lang=json] .kc", 0x0000ff, 0x569cd6);
+        };
+        checkSyntax(false);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote')).borderLeftColor === 'rgb(240, 241, 242)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).color === 'rgb(59, 59, 59)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).backgroundColor === 'rgb(206, 206, 206)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .na')).color === 'rgb(5, 80, 174)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre[data-lang=cs] .nf')).color === 'rgb(130, 80, 223)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .c')).color === 'rgb(110, 119, 129)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.bc-alert')).color === 'rgb(189, 41, 12)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre')).borderLeftColor === 'rgb(226, 226, 229)')"), 1.);
@@ -911,10 +941,9 @@ private slots:
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).color === 'rgb(140, 140, 140)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).backgroundColor === 'rgb(38, 38, 38)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .na')).color === 'rgb(121, 192, 255)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre[data-lang=cs] .nf')).color === 'rgb(210, 168, 255)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .c')).color === 'rgb(139, 148, 158)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.bc-alert')).color === 'rgb(255, 113, 88)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .mi')).color === 'rgb(121, 192, 255)')"), 1.);
+        checkSyntax(true);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote')).borderLeftColor === 'rgb(42, 43, 44)')"), 1.);
         QCOMPARE(measure(page, "parseFloat(getComputedStyle(document.querySelector('blockquote')).borderLeftWidth)"), 5.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre')).backgroundColor === 'rgb(36, 37, 38)')"), 1.);
@@ -1094,11 +1123,18 @@ private slots:
         QTRY_COMPARE(counter->property("text").toString(), "1 / 1");
         QTRY_VERIFY(measure(page, "scrollY") > 1000);
         QTRY_VERIFY(measure(page, "CSS.highlights.has('mi')", 0) == 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('code span'), '::highlight(mi)').color === 'rgb(121, 192, 255)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('code span'), '::highlight(mi)').color === 'rgb(181, 206, 168)')"), 1.);
+        QTRY_COMPARE(measure(page, "Number(CSS.highlights.has('bracket0'))", 0), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('code span'), '::highlight(bracket0)').color === 'rgb(255, 215, 0)')"), 1.);
         QTest::keyClick(window, Qt::Key_F3);
         QTRY_COMPARE(counter->property("text").toString(), "1 / 1");
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!find->property("visible").toBool());
+
+        preferences->setProperty("mode", 0);
+        QTRY_COMPARE(measure(page, "Number(CSS.highlights.has('p') && !CSS.highlights.has('bracket0'))", 0), 1.);
+        preferences->setProperty("mode", 1);
+        QTRY_COMPARE(measure(page, "Number(CSS.highlights.has('bracket0'))", 0), 1.);
 
         // Reveal a deeply nested tab after changing roots and loading the directories asynchronously.
         QTemporaryDir other;

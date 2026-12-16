@@ -41,7 +41,7 @@ function addCopyButton(code) {
     }
     code.after(button)
 }
-let revision, pieces, first, last, headings
+let revision, pieces, first, last, headings, visibleRuns
 let chapterJump
 function jumpToChapter(index) {
     headings[index]?.scrollIntoView()
@@ -69,6 +69,7 @@ function render(path, html, style, page) {
     revision = page
     chapterJump = null
     CSS.highlights.clear()
+    visibleRuns = null
     first = last = 0
     savePosition()
     currentFile = path
@@ -96,7 +97,9 @@ function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset) {
     // A previous theme may have supplied additional syntax colors.
     root.style.cssText = ""
     for (const [name,color] of Object.entries(colors)) root.style.setProperty("--" + name, color)
+    const changed = root.classList.contains("vscode") !== vscode
     root.classList.toggle("vscode", vscode)
+    if (changed && visibleRuns) paintCode(...visibleRuns)
     root.style.colorScheme = light ? "light" : "dark"
     root.classList.toggle("light", light)
     root.style.fontSize = size + "px"
@@ -116,6 +119,7 @@ function visibleCode(page) {
     }
     while (hi < pieces.length && pieces[hi].getBoundingClientRect().top < 2 * innerHeight) ++hi
     if (first === lo && last === hi) return ""
+    visibleRuns = null
     first = lo
     last = hi
     const blocks = [], sections = []
@@ -135,11 +139,13 @@ function visibleCode(page) {
 
 function paintCode(page, lo, hi, runs) {
     if (revision !== page || first !== lo || last !== hi) return
+    visibleRuns = [page, lo, hi, runs]
+    const vscode = document.documentElement.classList.contains("vscode")
     const groups = new Map()
     for (const [index, tokens] of runs.entries()) {
         const node = pieces[lo + index].firstChild
         for (let i = 0; i < tokens.length; i += 3) {
-            const name = tokens[i]
+            const name = tokens[i].split(" ").at(vscode ? -1 : 0)
             if (!groups.has(name)) groups.set(name, new Highlight())
             groups.get(name).add(new StaticRange({
                 startContainer: node, startOffset: tokens[i + 1],

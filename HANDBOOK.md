@@ -73,7 +73,7 @@ Click the sliders in the top right. Hover over a theme or font, or use the arrow
 
 Teleprompter looks for the color variant named in Omarchy’s `vscode.json` in locally installed VS Code, Insiders, VSCodium or Cursor extensions. It falls back to Omarchy’s generated VS Code theme or its template with the current palette. It adjusts low-contrast syntax colors toward the text color. It never installs or runs extensions.
 
-**VS Code · Dark 2026** and **VS Code · Light 2026** use the same editor colors in Markdown code blocks and standalone source files. Better Comments Next tags keep their own colors. Pygments identifies tokens without a language server, so some names may look different in VS Code.
+**VS Code · Dark 2026** and **VS Code · Light 2026** use the editor colors from VS Code 1.151, including inherited syntax colors and three levels of bracket colors. The same rules apply to Markdown code blocks and standalone files. Better Comments Next tags keep their own colors. Teleprompter uses Pygments and the surrounding code to identify names. Parameters, types and other symbols that VS Code resolves through a language server can look different, especially in short snippets.
 
 File tree icons come from Material Icon Theme 5.41.0 ([license](src/material/LICENSE.txt)).
 
