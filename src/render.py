@@ -12,7 +12,7 @@ from threading import Lock
 from time import monotonic
 from typing import ClassVar
 
-from pygments.lexer import inherit
+from pygments.lexer import bygroups, inherit
 from pygments.lexers import get_all_lexers, get_lexer_by_name
 from pygments.lexers.shell import BashLexer, BashSessionLexer, TcshLexer
 from pygments.lexers.textfmts import HttpLexer
@@ -156,6 +156,7 @@ LANGUAGES = {
 }
 CHUNK = 4096
 CALL = re.compile(r"[ \t]*\(")
+COMMAND_KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do"}
 # One style per group for both ordinary spans and viewport highlights.
 STYLES = {
     name: group.split()[0]
@@ -178,8 +179,12 @@ class SnippetHttpLexer(HttpLexer):
     tokens: ClassVar = {
         "root": [
             inherit,
-            (r"[A-Z]+ +\S+ *\r?\n", Text, "headers"),
-            (r"(?=[A-Za-z][\w-]*:)", Text, "headers"),
+            (
+                r"([A-Z]+)( +)(\S+)( *\r?\n)",
+                bygroups(Name.Function, Text, Name.Namespace, Text),
+                "headers",
+            ),
+            (r"(?=[A-Za-z][\w-]*:(?!//))", Text, "headers"),
         ]
     }
 
@@ -196,6 +201,7 @@ def tokens_for(source, key):
     shell = isinstance(lexer, (BashLexer, BashSessionLexer, TcshLexer))
     calls = key in {"cs", "py", "js", "jsx", "ts", "tsx"}
     command = True
+    assignment = constructor = False
     for offset, kind, value in lexer.get_tokens_unprocessed(text):
         if offset + len(value) > len(source):
             value = value[:-1]
@@ -203,25 +209,33 @@ def tokens_for(source, key):
             continue
         css = None if kind is Whitespace else STANDARD_TYPES.get(kind)
         # These lexers often return ordinary names for calls, including obj.method().
-        if (
-            calls
-            and kind in (Name, Name.Other)
-            and CALL.match(text, offset + len(value))
-        ):
-            css = "nf"
+        if calls and not value.isspace() and kind not in Comment:
+            if kind in (Name, Name.Other, Name.Function) and CALL.match(
+                text, offset + len(value)
+            ):
+                python_type = key == "py" and kind is Name and value[0].isupper()
+                css = "nc" if constructor or python_type else "nf"
+            constructor = value == "new" and key != "py"
         if shell:
             # Shell lexers leave external commands and options as plain text.
             if kind in Name.Variable:
                 css = "shell-var"
+                if command:
+                    assignment = text.startswith(("=", "+="), offset + len(value))
             elif kind is Text:
                 if command and re.fullmatch(r"[\w./][\w./+-]*", value):
                     css = "nf"
                 elif re.fullmatch(r"--?[a-zA-Z][\w-]*", value):
                     css = "kc"
             if (kind in Text and value.isspace()) or kind in Comment:
-                command = command or "\n" in value
+                command = command or assignment or "\n" in value
+                assignment = False
             else:
-                command = css == "gp" or value in {"|", "||", "&&", ";"}
+                command = (
+                    css == "gp"
+                    or value in {"|", "||", "&&", ";", "$("}
+                    or (css == "k" and value in COMMAND_KEYWORDS)
+                )
         if kind in Comment and (match := TAG.match(value)):
             tag = TAGS.get(match[1].lower())
             if tag:
