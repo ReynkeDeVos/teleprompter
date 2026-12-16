@@ -24,6 +24,7 @@ ApplicationWindow {
     readonly property bool reading: visibility === Window.FullScreen
     readonly property bool overlayTree: compact || reading
     readonly property bool compact: width < 720
+    readonly property bool overlayChapters: overlayTree || (panel.visible && width < 880)
     property Item themePreview: null
     readonly property int themeMode: themePreview ? themePreview.mode : prefs.mode
     readonly property string activeTheme: themePreview ? themePreview.slug : prefs.omarchyTheme
@@ -100,6 +101,10 @@ ApplicationWindow {
         if (overlayTree) drawer = true
         else prefs.sidebar = true
     }
+    function toggleChapters() {
+        drawer = false
+        backend.chaptersOpen = !backend.chaptersOpen
+    }
     function focusTree() {
         revealTree()
         tree.forceActiveFocus()
@@ -126,6 +131,12 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+O"; onActivated: backend.pick(false) }
     Shortcut { sequence: "Ctrl+Shift+O"; onActivated: backend.pick(true) }
     Shortcut { sequence: "Ctrl+B"; onActivated: win.toggleTree() }
+    Shortcut { sequence: "Ctrl+Shift+B"; enabled: chapterList.count > 0; onActivated: win.toggleChapters() }
+    Shortcut {
+        sequences: ["Ctrl+C", "Meta+C"]
+        enabled: reader.visible && !findBar.visible && !fonts.visible
+        onActivated: reader.triggerWebAction(WebEngineView.Copy)
+    }
     Shortcut { sequences: ["Ctrl++", "Ctrl+="]; onActivated: win.zoom(10) }
     Shortcut { sequence: "Ctrl+-"; onActivated: win.zoom(-10) }
     Shortcut { sequence: "Ctrl+0"; onActivated: backend.zoom = 100 }
@@ -133,10 +144,11 @@ ApplicationWindow {
     Shortcut { sequence: "Z"; enabled: win.visibility !== Window.FullScreen; onActivated: win.toggleZen() }
     Shortcut {
         sequence: "Escape"
-        enabled: win.reading || win.drawer || findBar.highlighting
+        enabled: win.reading || win.drawer || findBar.highlighting || chapterPanel.visible
         onActivated: {
             if (findBar.highlighting) findBar.clearMatches()
             else if (win.drawer) win.toggleTree()
+            else if (chapterPanel.visible) backend.chaptersOpen = false
             else win.showNormal()
         }
     }
@@ -347,6 +359,13 @@ ApplicationWindow {
                 Layout.fillWidth: true
             }
             Tool {
+                visible: chapterList.count > 0
+                hint: qsTr("Toggle chapters") + "  Ctrl+Shift+B"
+                path: "M3 5h18v14H3ZM15 5v14M6 9h6M6 12h4M6 15h5"
+                selected: chapterPanel.visible
+                onClicked: win.toggleChapters()
+            }
+            Tool {
                 visible: backend.isHtml
                 hint: (backend.sourceMode ? qsTr("Show page") : qsTr("Show source")) + "  Ctrl+Shift+V"
                 path: "M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16"
@@ -519,6 +538,31 @@ ApplicationWindow {
             columnWidthProvider: column => column === 0 ? width : 0
             onWidthChanged: forceLayout()
             ScrollBar.vertical: ScrollBar {}
+            function revealFile() {
+                if (!visible) return
+                const file = backend.fileIndex
+                if (!file.valid) return
+                // expandToIndex alone can leave a newly opened directory showing only the target.
+                for (let dir = file.parent; dir.valid && dir !== rootIndex; dir = dir.parent)
+                    if (model.canFetchMore(dir)) model.fetchMore(dir)
+                expandToIndex(file)
+                forceLayout()
+                positionViewAtRow(rowAtIndex(file), TableView.Contain)
+            }
+            onVisibleChanged: Qt.callLater(revealFile)
+            Component.onCompleted: Qt.callLater(revealFile)
+            Connections {
+                target: backend.files
+                // QFileSystemModel sorts after directoryLoaded, moving the file to its final row.
+                property bool sortingPath: false
+                function onDirectoryLoaded(path) {
+                    if (backend.path.startsWith(path + "/")) sortingPath = true
+                }
+                function onLayoutChanged() {
+                    if (sortingPath) Qt.callLater(tree.revealFile)
+                    sortingPath = false
+                }
+            }
             function moveTo(row) {
                 if (row < 0 || row >= rows) return
                 selectionModel.setCurrentIndex(index(row, 0), ItemSelectionModel.Current)
@@ -595,11 +639,73 @@ ApplicationWindow {
             }
         }
     }
+    Rectangle {
+        id: chapterPanel
+        objectName: "chapters"
+        // Reserve the saved width before the reader restores the tab's scroll position.
+        visible: backend.chaptersOpen && !win.drawer && (page.chapters === null || chapterList.count > 0)
+        anchors { right: parent.right; top: parent.top; topMargin: header.reservedHeight; bottom: parent.bottom }
+        width: panel.width
+        z: 2
+        color: win.side
+        Rectangle { height: parent.height; width: 1; color: win.line }
+        Label {
+            id: chapterTitle
+            text: qsTr("Chapters")
+            font.pixelSize: 14; font.weight: Font.DemiBold
+            anchors { left: parent.left; leftMargin: 19; top: parent.top; topMargin: header.overlayHeight + 16 }
+        }
+        Tool {
+            anchors { right: parent.right; rightMargin: 9; verticalCenter: chapterTitle.verticalCenter }
+            hint: qsTr("Close")
+            path: "M6 6l12 12M6 18L18 6"
+            onClicked: backend.chaptersOpen = false
+        }
+        ListView {
+            id: chapterList
+            anchors { left: parent.left; right: parent.right; top: chapterTitle.bottom; bottom: parent.bottom; margins: 9 }
+            clip: true
+            model: page.chapters
+            ScrollBar.vertical: ScrollBar {}
+            delegate: AbstractButton {
+                id: chapter
+                required property int index
+                required property var modelData
+                objectName: "chapter" + index
+                width: chapterList.width
+                height: Math.max(34, implicitContentHeight + 12)
+                leftPadding: 10 + (modelData.level - 1) * 14
+                rightPadding: 10
+                focusPolicy: Qt.TabFocus
+                Accessible.name: modelData.title
+                background: Rectangle {
+                    radius: Math.min(4, theme.radius)
+                    color: chapter.hovered ? win.hover : "transparent"
+                    border.width: chapter.visualFocus ? 1 : 0
+                    border.color: win.accent
+                }
+                contentItem: Label {
+                    text: chapter.modelData.title
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    verticalAlignment: Text.AlignVCenter
+                    font.pixelSize: 14
+                    font.weight: chapter.modelData.level === 1 ? Font.DemiBold : Font.Normal
+                }
+                onClicked: {
+                    page.runJavaScript("jumpToChapter(" + index + ")")
+                    if (win.overlayChapters) backend.chaptersOpen = false
+                    win.focusDocument()
+                }
+            }
+        }
+    }
     Item {
         id: surface
         focus: true
         anchors { left: parent.left; leftMargin: panel.visible && !win.overlayTree ? panel.width : 0
-                  right: parent.right; top: parent.top; topMargin: header.reservedHeight; bottom: parent.bottom }
+                  right: parent.right; rightMargin: chapterPanel.visible && !win.overlayChapters ? chapterPanel.width : 0
+                  top: parent.top; topMargin: header.reservedHeight; bottom: parent.bottom }
         WebEngineView {
             id: page
             objectName: "page"
@@ -609,9 +715,9 @@ ApplicationWindow {
             url: "qrc:/reader.html"
             settings.navigateOnDropEnabled: false
             settings.localContentCanAccessFileUrls: false
+            settings.javascriptCanAccessClipboard: true
             settings.localContentCanAccessRemoteUrls: false
             settings.focusOnNavigationEnabled: false
-            activeFocusOnPress: false
             onContextMenuRequested: request => request.accepted = true
             function linkAt(x, y, callback) {
                 if (!visible || !ready || backend.busy) return
@@ -642,10 +748,11 @@ ApplicationWindow {
                 for (const key of Object.keys(win.ink)) palette[key] = String(win.ink[key])
                 return [palette, win.light, win.vscode, 14 * backend.zoom / 100,
                     fonts.code ? prefs.textFont : fonts.preview, fonts.code ? fonts.preview : prefs.codeFont,
-                    header.overlayHeight]
+                    header.overlayHeight, qsTr("Copy code")]
             }
             property int revision: 0
             property bool lazy: false
+            property var chapters: null
             property bool displayed: false
             function scheduleColors() {
                 if (ready && lazy && !colors.running) colors.start()
@@ -672,6 +779,7 @@ ApplicationWindow {
                 if (!ready || backend.busy || backend.error || !backend.html) {
                     ++revision
                     displayed = lazy = false
+                    chapters = backend.busy || !ready ? null : []
                     return
                 }
                 // A formatting pass must not replace an active match or selection.
@@ -689,9 +797,10 @@ ApplicationWindow {
                 const args = [backend.path, backend.html, styleData, version]
                 displayed = true
                 lazy = false
-                runJavaScript("render(..." + JSON.stringify(args) + ")", hasCode => {
-                    if (page.revision !== version) return
-                    page.lazy = hasCode
+                runJavaScript("render(..." + JSON.stringify(args) + ")", result => {
+                    if (page.revision !== version || !result) return
+                    page.lazy = result.lazy
+                    page.chapters = result.chapters
                     page.scheduleColors()
                 })
             }
@@ -719,6 +828,8 @@ ApplicationWindow {
                     if (page.ready) page.runJavaScript("forgetPosition(" + JSON.stringify(path) + ")")
                 }
                 function onPathChanged() {
+                    Qt.callLater(tree.revealFile)
+                    page.chapters = null
                     page.displayed = page.lazy = false
                     ++page.revision
                     findBar.clearMatches()
@@ -775,7 +886,6 @@ ApplicationWindow {
                 settings.unknownUrlSchemePolicy: WebEngineSettings.DisallowUnknownUrlSchemes
                 settings.navigateOnDropEnabled: false
                 settings.focusOnNavigationEnabled: false
-                activeFocusOnPress: false
                 onContextMenuRequested: request => request.accepted = true
                 onNavigationRequested: request => {
                     if (!request.isMainFrame || request.url.toString() !== backend.pageUrl.toString())
@@ -789,7 +899,6 @@ ApplicationWindow {
             id: pointer
             acceptedButtons: Qt.LeftButton
             hoverEnabled: page.visible
-            cursorShape: linkHint.text ? Qt.PointingHandCursor : Qt.IBeamCursor
             property int requestId: 0
             function clearHint() {
                 ++requestId
@@ -813,9 +922,15 @@ ApplicationWindow {
             }
         }
         Rectangle {
-            visible: win.drawer && win.overlayTree
+            visible: (win.drawer && win.overlayTree) || (chapterPanel.visible && win.overlayChapters)
             anchors.fill: parent; color: "#44000000"
-            MouseArea { anchors.fill: parent; onClicked: win.drawer = false }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    if (win.drawer) win.drawer = false
+                    else backend.chaptersOpen = false
+                }
+            }
         }
         Rectangle {
             anchors.fill: parent
@@ -987,6 +1102,7 @@ ApplicationWindow {
                     model: [
                         [[qsTr("Open file"), "Ctrl+O"], [qsTr("Open folder"), "Ctrl+Shift+O"],
                          [qsTr("Toggle file tree"), "Ctrl+B"], [qsTr("Switch focus"), "F6"],
+                         [qsTr("Toggle chapters"), "Ctrl+Shift+B"], [qsTr("Copy selection"), "Ctrl+C · ⌘C"],
                          [qsTr("Focus file tree"), "Ctrl+H · Ctrl+Shift+E"], [qsTr("Focus document"), "Ctrl+L"],
                          [qsTr("Navigate tree"), "← ↓ ↑ → · h j k l"]],
                         [[qsTr("Select tab"), "Alt+1 … 9"], [qsTr("Next tab"), "Ctrl+Tab · Ctrl+PgDn · L · ]b"],

@@ -5,6 +5,7 @@
 #include <QFileSystemModel>
 #include <QFileSystemWatcher>
 #include <QProcess>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
 #include <QWebEngineUrlRequestInterceptor>
@@ -13,6 +14,7 @@ class Backend : public QWebEngineUrlRequestInterceptor {
     Q_OBJECT
     Q_PROPERTY(QFileSystemModel *files READ files CONSTANT)
     Q_PROPERTY(QModelIndex root READ root NOTIFY folderChanged)
+    Q_PROPERTY(QModelIndex fileIndex READ fileIndex NOTIFY pathChanged)
     Q_PROPERTY(QString folder READ folder NOTIFY folderChanged)
     Q_PROPERTY(QStringList tabs READ tabs NOTIFY tabsChanged)
     Q_PROPERTY(QString path READ path NOTIFY pathChanged)
@@ -23,6 +25,7 @@ class Backend : public QWebEngineUrlRequestInterceptor {
     Q_PROPERTY(QString error READ error NOTIFY contentChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY contentChanged)
     Q_PROPERTY(int zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
+    Q_PROPERTY(bool chaptersOpen READ chaptersOpen WRITE setChaptersOpen NOTIFY chaptersOpenChanged)
     Q_PROPERTY(bool formatted MEMBER m_formatted WRITE setFormatted NOTIFY formattedChanged)
 public:
     Backend();
@@ -35,6 +38,7 @@ public:
     Q_INVOKABLE void setHtmlScroll(const QString &path, double y);
     QFileSystemModel *files() { return &m_files; }
     QModelIndex root() const { return m_files.index(folder()); }
+    QModelIndex fileIndex() const { return m_path.isEmpty() ? QModelIndex() : m_files.index(m_path); }
     QString folder() const { return m_files.rootPath(); }
     QStringList tabs() const { return m_tabs; }
     QString path() const { return m_path; }
@@ -46,6 +50,8 @@ public:
     bool busy() const { return m_busy; }
     int zoom() const { return m_zoom.value(m_path, 100); }
     void setZoom(int percent);
+    bool chaptersOpen() const { return m_chaptersOpen.contains(m_path); }
+    void setChaptersOpen(bool open);
     void setFormatted(bool value);
     Q_INVOKABLE void open(const QString &path, bool fromTree = false);
     Q_INVOKABLE void pick(bool directory);
@@ -64,6 +70,7 @@ signals:
     void contentChanged();
     void colorsReady(const QString &response);
     void zoomChanged();
+    void chaptersOpenChanged();
     void formattedChanged();
     void pickerFailed();
 
@@ -79,6 +86,7 @@ private:
     QVariantMap m_positions;
     QHash<QString, double> m_htmlScroll;
     QHash<QString, int> m_zoom;
+    QSet<QString> m_chaptersOpen;
     QStringList m_tabs;
     QHash<QString, QString> m_roots;
     struct Preview { QByteArray source; QString html; };

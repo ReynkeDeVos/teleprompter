@@ -19,7 +19,10 @@
 /* Only the start of the document needs space for the floating toolbar. */
 body::before { content: ""; display: block; height: var(--top-inset, 0) }
 body { margin: 0; padding: 1em clamp(18px, 6vw, 52px) 40vh; }
-h1,h2,h3,h4,h5,h6 { font-weight: 600; margin: 1.25em 0 .55em; line-height: 1.25; text-wrap: balance }
+h1,h2,h3,h4,h5,h6 {
+    font-weight: 600; margin: 1.25em 0 .55em; line-height: 1.25; text-wrap: balance;
+    scroll-margin-top: calc(var(--top-inset) + 14px);
+}
 body > :first-child { margin-top: 0 }
 h1 { font-size: 2em; padding-bottom: .3em; border-bottom: 1px solid var(--line) }
 h2 { font-size: 1.5em }
@@ -54,6 +57,18 @@ pre {
     white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; overflow: auto;
 }
 pre code { display: block }
+body:not(.source) pre { position: relative; padding-right: 32px; min-height: 12px }
+.copy {
+    position: absolute; top: 3px; right: 3px; width: 26px; height: 26px;
+    padding: 5px; background: transparent; color: var(--soft); border: 0; border-radius: 4px;
+    opacity: 0; cursor: pointer; user-select: none;
+}
+pre:hover .copy, .copy:focus-visible, .copy.copied { opacity: 1 }
+.copy:is(:hover,:focus-visible) { background: var(--line); color: var(--foreground) }
+.copy:focus-visible { outline: 1px solid var(--accent) }
+.copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+.copy.copied { color: var(--accent) }
+.copy.copied path:first-child, .copy:not(.copied) path:last-child { display: none }
 body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18em / 14) }
 .source pre { background: transparent; padding: 0; border: 0; font-size: .91em }
 .source pre code { font-size: 1.04em; line-height: 1.6 }
@@ -99,7 +114,7 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
 .vscode h2 { padding-bottom: .3em; border-bottom: 1px solid var(--line) }
 .vscode p { margin-bottom: 16px }
 .vscode li p { margin-bottom: .7em }
-.vscode body:not(.source) pre { padding: 16px }
+.vscode body:not(.source) pre { padding: 16px 32px 16px 16px }
 .vscode blockquote {
     padding: 0 16px 0 10px; margin: 0 0 16px; border-radius: 2px;
     border-left: 5px solid light-dark(#f0f1f2, #2a2b2c);

@@ -16,7 +16,11 @@ Beim ersten Start öffnet sich die Beispielvorlesung. Beim Neustart stellt die A
 
 Jede Datei öffnet sich in einem eigenen Tab. Ein erneuter Klick im Dateibaum wechselt zum vorhandenen Tab. Mit **Strg+O** oder per Drag-and-drop lassen sich mehrere Dateien gemeinsam öffnen. Ab zwei Tabs erscheinen die Dateinamen oben. Das × oder ein Mittelklick schließt einen Tab. Bei Platzmangel scrollen die Pfeile oder das Mausrad durch die Tabs.
 
-Mit **Z** wechselst du zwischen einer dauerhaft sichtbaren Leiste und dem Zen-Modus. Die App merkt sich die Einstellung. Im Zen-Modus blendet sich die obere Leiste 1,8 Sekunden nach Verlassen aus. Bewege den Zeiger an den oberen Fensterrand, um sie einzublenden. Beim Scrollen bleibt sie verborgen. Der Dateibaum lässt sich unabhängig davon mit **Strg+B** umschalten.
+Mit **Z** wechselst du zwischen einer dauerhaft sichtbaren Leiste und dem Zen-Modus. Die App merkt sich die Einstellung. Im Zen-Modus blendet sich die obere Leiste 1,8 Sekunden nach Verlassen aus. Bewege den Zeiger an den oberen Fensterrand, um sie einzublenden. Beim Scrollen bleibt sie verborgen. Der Dateibaum lässt sich unabhängig davon mit **Strg+B** umschalten. Beim Tabwechsel klappt er den Pfad zur aktiven Datei auf und scrollt sie ins Blickfeld.
+
+Mit **Strg+Umschalt+B** oder dem Symbol links neben den Zoomtasten öffnest du rechts die Kapitel eines Markdown-Dokuments. Klicke auf eine Überschrift, um dorthin zu springen. In schmalen Fenstern und im Vollbild schließt sich die Liste danach. Die App merkt sich für jeden Tab auch nach einem Neustart, ob die Liste geöffnet war.
+
+Ziehe mit der Maus über beliebig viele Zeilen und kopiere die Auswahl mit **Strg+C** oder **⌘C**. Für einen ganzen Markdown-Codeblock genügt ein Klick auf das Kopiersymbol, das beim Überfahren oben rechts erscheint. Ein Häkchen bestätigt, dass der angezeigte Code samt Einrückung in der Zwischenablage liegt.
 
 | Taste | Funktion |
 | --- | --- |
@@ -26,6 +30,8 @@ Mit **Z** wechselst du zwischen einer dauerhaft sichtbaren Leiste und dem Zen-Mo
 | Strg+Bild auf / Bild ab, `H` / `L` oder `[b` / `]b` | Vorheriger / nächster Tab |
 | Strg+W | Aktiven Tab schließen |
 | Strg+B | Dateibaum ein- und ausblenden |
+| Strg+Umschalt+B | Kapitel ein- und ausblenden |
+| Strg+C / ⌘C | Auswahl kopieren |
 | F6 | Fokus zwischen Dateibaum und Vorschau wechseln |
 | Strg+Umschalt+E oder Strg+H / Strg+L | Dateibaum fokussieren / zum Dokument zurückkehren |
 | Pfeile oder `h j k l` im Dateibaum | Navigieren, Ordner auf- und zuklappen, Datei mit `l` oder Eingabe öffnen |

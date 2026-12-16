@@ -1,5 +1,6 @@
 #include <QQuickWebEngineProfile>
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
+#include <QClipboard>
 #include <QSaveFile>
 #include <QDir>
 #include <QDesktopServices>
@@ -299,6 +300,7 @@ private slots:
         Backend first;
         first.open(library.path());
         first.open(notes, true);
+        first.setChaptersOpen(true);
         first.openUrls({QUrl::fromLocalFile(code), QUrl::fromLocalFile(more), QUrl::fromLocalFile(closed),
                         QUrl::fromLocalFile(notes)});
         QTRY_VERIFY(!first.busy());
@@ -308,6 +310,7 @@ private slots:
         QVERIFY(next.restore());
         QCOMPARE(next.tabs(), QStringList({notes, code, more}));
         QCOMPARE(next.path(), code);
+        QVERIFY(!next.chaptersOpen());
         QCOMPARE(next.folder(), examples.path());
         QTRY_VERIFY(next.html().contains("42"));
         QVERIFY(QFile::remove(code));
@@ -315,6 +318,7 @@ private slots:
         QVERIFY(missing.restore());
         QCOMPARE(missing.tabs(), QStringList({notes, more}));
         QCOMPARE(missing.path(), notes);
+        QVERIFY(missing.chaptersOpen());
         QCOMPARE(missing.folder(), library.path());
         QTRY_VERIFY(missing.html().contains("Notes"));
         missing.closeTab(0);
@@ -724,7 +728,11 @@ private slots:
         QTemporaryDir library;
         QVERIFY(QDir(library.path()).mkdir("Code"));
         QVERIFY(write(library.filePath("Code/data.json"), R"({"answer": 42})"));
-        QVERIFY(write(library.filePath("Book.md"), "# Lecture\n\n[Reference](https://example.com) [Docs](https://example.org/docs)\n\n> Text with `code`.\n>\n> More\n\n```py\nprint(42)\n```\n\n" + QByteArray("Some text.\n\n").repeated(80)));
+        const auto paragraphs = QByteArray("Some text.\n\n").repeated(40);
+        QVERIFY(write(library.filePath("Book.md"),
+                      "# Lecture\n\n[Reference](https://example.com) [Docs](https://example.org/docs)\n\n"
+                      "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
+                      + paragraphs + "## Lecture\n\n" + paragraphs));
         backend.open(library.filePath("Book.md"));
 
         QQuickWebEngineProfile::defaultProfile()->setUrlRequestInterceptor(&backend);
@@ -775,6 +783,57 @@ private slots:
         click(2);
         QTRY_VERIFY(backend.html().contains("Lecture"));
         QTRY_VERIFY(measure(page, "document.body.scrollHeight") > 900);
+        auto *clipboard = QGuiApplication::clipboard();
+        auto point = [&](const QString &selector, int x) {
+            const auto rect = "document.querySelector('" + selector + "').getBoundingClientRect()";
+            return page->mapToScene({measure(page, rect + ".left") + x, measure(page, rect + ".top") + 10}).toPoint();
+        };
+        const auto start = point("blockquote p", 10);
+        const auto end = point("pre code", 65);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy').length"), 1.);
+        QTest::mouseMove(window, start);
+        QTest::mousePress(window, Qt::LeftButton, {}, start);
+        QTest::mouseMove(window, (start + end) / 2);
+        QTest::mouseMove(window, end);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+        QTRY_VERIFY(measure(page, "getSelection().toString().length") > 10);
+        for (auto modifier : {Qt::ControlModifier, Qt::MetaModifier}) {
+            clipboard->clear();
+            QTest::keyClick(window, Qt::Key_C, modifier);
+            QTRY_VERIFY_WITH_TIMEOUT(clipboard->text().contains("with code."), 1500);
+            QVERIFY(clipboard->text().contains("More"));
+            QVERIFY(clipboard->text().contains("if 1"));
+        }
+        const auto copy = point("button.copy", 12);
+        QTest::mouseMove(window, copy);
+        QTRY_COMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.copy')).opacity)"), 1.);
+        QTest::mouseClick(window, Qt::LeftButton, {}, copy);
+        QTRY_COMPARE_WITH_TIMEOUT(clipboard->text(), "if 1 < 2:\n    print(42)\n", 1500);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('.copied').length"), 1.);
+        QTest::mouseClick(window, Qt::LeftButton, {}, end);
+        auto *chapters = item(window->contentItem(), "chapters");
+        QVERIFY(chapters && !chapters->isVisible());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(chapters->isVisible());
+        QTRY_VERIFY(item(chapters, "chapter1"));
+        auto *chapter = item(chapters, "chapter1");
+        QTest::mouseClick(window, Qt::LeftButton, {}, chapter->mapToScene({40, 15}).toPoint());
+        QTRY_VERIFY(measure(page, "scrollY") > 900);
+        QVERIFY(chapters->isVisible());
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_COMPARE(measure(page, "scrollY"), 0.);
+        click(1);
+        QTRY_VERIFY(!chapters->isVisible());
+        click(0);
+        QTRY_COMPARE(tree->property("rows").toInt(), 2);
+        backend.selectTab(0);
+        QTRY_VERIFY(chapters->isVisible());
+        backend.selectTab(1);
+        QTRY_COMPARE(tree->property("rows").toInt(), 3);
+        backend.selectTab(0);
+        QTRY_VERIFY(chapters->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!chapters->isVisible());
         QTest::keyClick(window, Qt::Key_J);
         QTRY_COMPARE(measure(page, "scrollY"), 48.);
         QTest::keyClick(window, Qt::Key_K);
@@ -898,6 +957,11 @@ private slots:
         QVERIFY(backend.path().endsWith("Book.md"));
         QTest::keyClick(window, Qt::Key_F11);
         QTRY_VERIFY(!panel->isVisible());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(chapters->isVisible() && item(chapters, "chapter1"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, item(chapters, "chapter1")->mapToScene({40, 15}).toPoint());
+        QTRY_VERIFY(!chapters->isVisible());
+        QTRY_VERIFY(measure(page, "scrollY") > 900);
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(panel->isVisible() && !toolbar->isVisible());
         QCOMPARE(window->visibility(), QWindow::FullScreen);
@@ -1173,6 +1237,33 @@ private slots:
         QTest::keyClick(window, Qt::Key_F3);
         QTRY_COMPARE(counter->property("text").toString(), "1 / 1");
         QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!find->property("visible").toBool());
+
+        // Reveal a deeply nested tab after changing roots and loading the directories asynchronously.
+        QTemporaryDir other;
+        QVERIFY(QDir(other.path()).mkpath("A/B"));
+        for (int i = 0; i < 40; ++i)
+            QVERIFY(write(other.filePath(QString("A/B/%1.md").arg(i)), "Text"));
+        const auto last = other.filePath("A/B/Last.md");
+        QByteArray snippets = "# End\n\n";
+        for (auto lang : {"cs", "zsh", "bash", "csharp", "js", "ts", "py", "python", "javascript", "typescript"})
+            snippets += QByteArray("```") + lang + "\n# example\n```\n\n";
+        QVERIFY(write(last, snippets));
+        backend.open(other.path());
+        backend.open(last, true);
+        const int lastTab = backend.tabs().indexOf(last);
+        backend.selectTab(0);
+        QTRY_VERIFY(backend.html().contains("Lecture"));
+        backend.selectTab(lastTab);
+        QTRY_COMPARE(tree->property("rows").toInt(), 43);
+        QTRY_COMPARE(tree->property("bottomRow").toInt(), 42);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('pre > button.copy').length"), 10.);
+        QCOMPARE(measure(page, "document.querySelectorAll('h1').length"), 1.);
+        window->resize(480, 640);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(chapters->isVisible() && item(chapters, "chapter0"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, item(chapters, "chapter0")->mapToScene({40, 15}).toPoint());
+        QTRY_VERIFY(!chapters->isVisible());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
