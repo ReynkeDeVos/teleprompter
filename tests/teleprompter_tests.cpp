@@ -1237,6 +1237,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_F3);
         QTRY_COMPARE(counter->property("text").toString(), "1 / 1");
         QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!find->property("visible").toBool());
 
         // Reveal a deeply nested tab after changing roots and loading the directories asynchronously.
         QTemporaryDir other;
