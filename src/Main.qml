@@ -63,6 +63,8 @@ ApplicationWindow {
         property string codeFont: ""
         // Append new keys last. Qt saves all current values at the first missing key.
         property string omarchyTheme: ""
+        property int treeWidth: 0
+        property int chapterWidth: 0
     }
     property bool drawer: false
     function toggleTree() {
@@ -132,6 +134,11 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+O"; onActivated: backend.pick(true) }
     Shortcut { sequence: "Ctrl+B"; onActivated: win.toggleTree() }
     Shortcut { sequence: "Ctrl+Shift+B"; enabled: chapterList.count > 0; onActivated: win.toggleChapters() }
+    Shortcut { sequence: "Alt+Left"; enabled: panel.visible; onActivated: panel.moveEdge(-24) }
+    Shortcut { sequence: "Alt+Right"; enabled: panel.visible; onActivated: panel.moveEdge(24) }
+    Shortcut { sequence: "Alt+Shift+Left"; enabled: chapterPanel.visible; onActivated: chapterPanel.moveEdge(-24) }
+    Shortcut { sequence: "Alt+Shift+Right"; enabled: chapterPanel.visible; onActivated: chapterPanel.moveEdge(24) }
+    Shortcut { sequence: "Ctrl+,"; enabled: !win.reading; onActivated: options.open() }
     Shortcut {
         sequences: ["Ctrl+C", "Meta+C"]
         enabled: reader.visible && !findBar.visible && !fonts.visible
@@ -259,6 +266,16 @@ ApplicationWindow {
         source: !path ? "" : "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + Qt.rgba(tint.r,tint.g,tint.b,1) + '" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>')
         opacity: tint.a
     }
+    component ShortcutHint: ToolTip {
+        objectName: "shortcutHint"
+        visible: parent && parent.visible && (parent.hovered || parent.visualFocus) && !parent.down
+        delay: 550
+        y: parent ? parent.height + 8 : 0
+        Material.foreground: win.fg
+        background: PopupBackground {}
+        enter: null
+        exit: null
+    }
     component Tool: AbstractButton {
         id: tool
         required property string hint
@@ -269,9 +286,8 @@ ApplicationWindow {
         opacity: enabled ? 1 : .35
         focusPolicy: Qt.TabFocus
         Accessible.name: hint
-        ToolTip.text: hint
-        ToolTip.visible: hovered || visualFocus
-        ToolTip.delay: 550
+        hoverEnabled: true
+        ShortcutHint { text: tool.hint }
         background: Rectangle {
             radius: Math.min(5, theme.radius)
             color: tool.hovered || tool.down ? win.hover : "transparent"
@@ -315,7 +331,7 @@ ApplicationWindow {
     Rectangle {
         id: header
         objectName: "header"
-        z: 4
+        parent: edge // Let the reveal handler observe hover without covering the buttons.
         width: parent.width
         height: bar.height + 17 + (secondRow ? 38 : 0)
         color: win.vscode ? win.side : win.color
@@ -339,7 +355,7 @@ ApplicationWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
             spacing: 2
             Tool {
-                hint: (panel.visible ? "Hide file tree" : "Show file tree") + "  Ctrl+B"
+                hint: panel.visible ? "Hide file tree  Ctrl+B\nMove edge  Alt+← / →" : "Show file tree  Ctrl+B"
                 path: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16"
                 selected: panel.visible
                 onClicked: win.toggleTree()
@@ -360,7 +376,7 @@ ApplicationWindow {
             }
             Tool {
                 visible: chapterList.count > 0
-                hint: "Toggle chapters  Ctrl+Shift+B"
+                hint: chapterPanel.visible ? "Hide chapters  Ctrl+Shift+B\nMove edge  Alt+Shift+← / →" : "Show chapters  Ctrl+Shift+B"
                 path: "M3 5h18v14H3ZM15 5v14M6 9h6M6 12h4M6 15h5"
                 selected: chapterPanel.visible
                 onClicked: win.toggleChapters()
@@ -390,7 +406,7 @@ ApplicationWindow {
             Rectangle { Layout.preferredHeight: 18; Layout.preferredWidth: 1; Layout.margins: 5; color: win.line }
             Tool {
                 objectName: "settingsButton"
-                hint: "Reading settings"
+                hint: "Reading settings  Ctrl+,"
                 path: "M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0"
                 onClicked: options.open()
             }
@@ -486,6 +502,8 @@ ApplicationWindow {
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     width: 24; height: 24
                     Accessible.name: "Close " + tab.modelData.split("/").pop()
+                    hoverEnabled: true
+                    ShortcutHint { text: tab.active ? "Close tab  Ctrl+W" : "Close tab" }
                     onClicked: backend.closeTab(tab.index)
                     background: Rectangle { radius: 4; color: closeButton.hovered || closeButton.visualFocus ? win.hover : "transparent" }
                     contentItem: SymbolIcon { path: "M8 8l8 8M16 8l-8 8"; tint: closeButton.hovered ? win.fg : win.soft }
@@ -493,31 +511,76 @@ ApplicationWindow {
             }
         }
         Tool {
+            id: scrollLeft
             visible: strip.visible && strip.overflow
             enabled: !strip.atXBeginning
             x: strip.x - width; y: strip.y; width: 26
-            hint: "Scroll tabs left"
+            hint: "Scroll tabs left  Alt+PgUp"
+            Shortcut { sequence: "Alt+PgUp"; enabled: scrollLeft.visible && scrollLeft.enabled; onActivated: scrollLeft.click() }
             path: "M15 6l-6 6 6 6"
             onClicked: strip.scrollBy(-strip.minTabWidth)
         }
         Tool {
+            id: scrollRight
             visible: strip.visible && strip.overflow
             enabled: !strip.atXEnd
             x: strip.x + strip.width; y: strip.y; width: 26
-            hint: "Scroll tabs right"
+            hint: "Scroll tabs right  Alt+PgDn"
+            Shortcut { sequence: "Alt+PgDown"; enabled: scrollRight.visible && scrollRight.enabled; onActivated: scrollRight.click() }
             path: "M9 6l6 6-6 6"
             onClicked: strip.scrollBy(strip.minTabWidth)
         }
     }
-    Rectangle {
-        id: panel
-        objectName: "panel"
-        visible: win.overlayTree ? win.drawer : prefs.sidebar
-        anchors { left: parent.left; top: parent.top; topMargin: header.reservedHeight; bottom: parent.bottom }
-        width: Math.min(310, Math.max(222, win.width * .225))
+    component Sidebar: Rectangle {
+        id: sidebar
+        required property bool onRight
+        readonly property int savedWidth: onRight ? prefs.chapterWidth : prefs.treeWidth
+        readonly property int preferred: Math.max(160, savedWidth || Math.min(310, Math.max(222, win.width * .225)))
+        readonly property int maximum: {
+            if (onRight ? win.overlayChapters : win.overlayTree)
+                return win.width - 48 - (onRight && panel.visible ? panel.width : 0)
+            const available = win.width - 320
+            if (!panel.visible || !chapterPanel.visible || win.overlayChapters) return available
+            // Share the space equally when both requested widths would crowd the reader.
+            const other = onRight ? panel : chapterPanel
+            return available - Math.min(other.preferred, Math.ceil(available / 2))
+        }
+        function moveEdge(delta) {
+            const next = Math.round(Math.max(160, Math.min(maximum, width + (onRight ? -delta : delta))))
+            if (next === width) return
+            if (onRight) prefs.chapterWidth = next
+            else prefs.treeWidth = next
+        }
+        anchors { top: parent.top; topMargin: header.reservedHeight; bottom: parent.bottom }
+        width: Math.min(preferred, maximum)
         z: 2
         color: win.side
-        Rectangle { anchors.right: parent.right; height: parent.height; width: 1; color: win.line }
+        MouseArea {
+            id: grip
+            z: 1
+            width: 10
+            height: parent.height
+            // Keep the grab area off the reader's thin scrollbar.
+            x: sidebar.onRight ? 0 : sidebar.width - width + 1
+            cursorShape: Qt.SizeHorCursor
+            hoverEnabled: true
+            property real pressX
+            onPressed: mouse => pressX = mouse.x
+            onPositionChanged: mouse => { if (pressed) sidebar.moveEdge(mouse.x - pressX) }
+            Rectangle {
+                x: sidebar.onRight ? 0 : parent.width - width - 1
+                height: parent.height
+                width: grip.containsMouse || grip.pressed ? 3 : 1
+                color: width > 1 ? win.accent : win.line
+            }
+        }
+    }
+    Sidebar {
+        id: panel
+        objectName: "panel"
+        onRight: false
+        visible: win.overlayTree ? win.drawer : prefs.sidebar
+        anchors.left: parent.left
         Label {
             id: folder
             objectName: "folder"
@@ -646,16 +709,13 @@ ApplicationWindow {
             }
         }
     }
-    Rectangle {
+    Sidebar {
         id: chapterPanel
         objectName: "chapters"
+        onRight: true
         // Reserve the saved width before the reader restores the tab's scroll position.
         visible: backend.chaptersOpen && !win.drawer && (page.chapters === null || chapterList.count > 0)
-        anchors { right: parent.right; top: parent.top; topMargin: header.reservedHeight; bottom: parent.bottom }
-        width: panel.width
-        z: 2
-        color: win.side
-        Rectangle { height: parent.height; width: 1; color: win.line }
+        anchors.right: parent.right
         Label {
             id: chapterTitle
             text: "Chapters"
@@ -664,7 +724,7 @@ ApplicationWindow {
         }
         Tool {
             anchors { right: parent.right; rightMargin: 9; verticalCenter: chapterTitle.verticalCenter }
-            hint: "Close"
+            hint: "Close chapters  Ctrl+Shift+B"
             path: "M6 6l12 12M6 18L18 6"
             onClicked: backend.chaptersOpen = false
         }
@@ -1098,16 +1158,18 @@ ApplicationWindow {
                         [["Open file", "Ctrl+O"], ["Open folder", "Ctrl+Shift+O"],
                          ["Toggle file tree", "Ctrl+B"], ["Switch focus", "F6"],
                          ["Toggle chapters", "Ctrl+Shift+B"], ["Copy selection", "Ctrl+C · ⌘C"],
+                         ["Move file tree edge", "Alt+← / →"], ["Move chapter edge", "Alt+Shift+← / →"],
                          ["Focus file tree", "Ctrl+H · Ctrl+Shift+E"], ["Focus document", "Ctrl+L"],
                          ["Navigate tree", "← ↓ ↑ → · h j k l"]],
                         [["Select tab", "Alt+1 … 9"], ["Next tab", "Ctrl+Tab · Ctrl+PgDn · L · ]b"],
-                         ["Previous tab", "Ctrl+Shift+Tab · Ctrl+PgUp · H · [b"], ["Close tab", "Ctrl+W"]],
+                         ["Previous tab", "Ctrl+Shift+Tab · Ctrl+PgUp · H · [b"], ["Close tab", "Ctrl+W"],
+                         ["Scroll tabs", "Alt+PgUp / PgDn"]],
                         [["Scroll", "↓ / ↑ · j / k"], ["Half page", "Ctrl+D / Ctrl+U"],
                          ["Next page", "Space · PgDn · →"], ["Previous page", "Shift+Space · PgUp · ←"],
                          ["Start / end", "Home / End · gg / G"], ["Find in document", "Ctrl+F · /"],
                          ["Next match", "F3 · n"], ["Previous match", "Shift+F3 · N"]],
                         [["Zoom in / out", "Ctrl++ / Ctrl+−"], ["Reset zoom", "Ctrl+0"],
-                         ["Auto-hide toolbar", "Z"], ["Full screen", "F11 / Esc"],
+                         ["Reading settings", "Ctrl+,"], ["Auto-hide toolbar", "Z"], ["Full screen", "F11 / Esc"],
                          ["HTML page / source", "Ctrl+Shift+V"], ["Reload", "Ctrl+R"], ["Quit", "Q · Ctrl+Q"]]
                     ]
                     Column {

@@ -41,6 +41,8 @@ New tabs start at 100% zoom. **Ctrl+0** resets only the active tab. When you sav
 - Press **Z** to switch between a pinned toolbar and Zen mode. In Zen mode, the toolbar hides 1.8 seconds after the pointer leaves it. Move the pointer to the top edge to reveal it. Scrolling keeps it hidden. Teleprompter remembers your choice.
 - Press **Ctrl+Shift+B** or click the chapters button to the left of the zoom controls. Select a heading to jump there. In narrow windows and full screen, the panel closes after you pick a chapter.
 - Press **Ctrl+B** to toggle the file tree independently. When you switch tabs, the tree expands and scrolls to the active file. In full screen, it overlays the document and closes when you select a file.
+- Drag the inner edge of either sidebar to resize it. Teleprompter remembers the two widths separately.
+- Hover over a toolbar icon for half a second to see its action and keyboard shortcut.
 - Drag across any number of lines and press **Ctrl+C** or **⌘C** to copy them. To copy an entire Markdown code block, hover over it and click the copy icon in the top right. A check mark confirms that the clipboard contains the displayed code, including indentation.
 
 ## Syntax highlighting in Markdown
@@ -99,10 +101,13 @@ Standard and Vim shortcuts work side by side. Uppercase Vim letters mean Shift p
 | Ctrl+O / Ctrl+Shift+O | Open files / a folder |
 | Alt+1 through Alt+9 | Select a tab by position |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Alt+PgUp / Alt+PgDn | Scroll the tab strip left or right |
 | Ctrl+PgUp / Ctrl+PgDn, `H` / `L` or `[b` / `]b` | Previous / next tab |
 | Ctrl+W | Close the active tab |
 | Ctrl+B | Toggle the file tree |
 | Ctrl+Shift+B | Toggle chapters |
+| Alt+← / Alt+→ | Move the file tree edge left or right |
+| Alt+Shift+← / Alt+Shift+→ | Move the chapter panel edge left or right |
 | Ctrl+C or ⌘C | Copy the selection |
 | F6 | Switch focus between the file tree and document |
 | Ctrl+Shift+E or Ctrl+H | Focus the file tree |
@@ -111,6 +116,7 @@ Standard and Vim shortcuts work side by side. Uppercase Vim letters mean Shift p
 | Ctrl+F or `/` | Find in the document |
 | F3 / Shift+F3 or `n` / `N` | Next / previous match |
 | Z | Toggle Zen mode |
+| Ctrl+, | Open reading settings |
 | F11 | Toggle full screen |
 | Esc | Clear search highlights, close a panel or leave full screen |
 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 | Zoom in / out / reset |
