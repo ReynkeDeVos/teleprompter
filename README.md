@@ -1,10 +1,10 @@
 # Teleprompter
 
-A read-only Markdown viewer for live coding on Omarchy. Syntax highlighting works right inside code blocks, including all nine Better Comments Next tags.
+A Markdown viewer for live coding on Omarchy. Code blocks use VS Code editor colors and highlight all nine Better Comments Next tags.
 
-![Python and TypeScript in a Markdown lesson, with the file tree on the left and chapters on the right](preview.png)
+https://github.com/user-attachments/assets/aa4ac026-d013-451c-a207-964c9a8b9aa4
 
-Press **Z** for Zen mode, **Ctrl+Shift+B** to jump between chapters, or **Ctrl+B** to browse files.
+**Z** toggles Zen mode. **Ctrl+Shift+B** opens the chapter list. **Ctrl+B** toggles the file tree.
 
 ```sh
 bin/build
