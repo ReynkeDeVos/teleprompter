@@ -5,6 +5,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QSettings>
 #include <QUuid>
 
@@ -25,6 +26,18 @@ Backend::Backend() {
     });
     connect(&m_debounce, &QTimer::timeout, this, &Backend::reload);
     connect(this, &Backend::sourceModeChanged, this, [this] { open(m_path); });
+}
+
+// Observe the window so a tab switch can move focus between press and release.
+bool Backend::eventFilter(QObject *, QEvent *event) {
+    if (event->type() == QEvent::WindowDeactivate) {
+        emit altHeldChanged(false);
+    } else if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Alt && !key->isAutoRepeat())
+            emit altHeldChanged(event->type() == QEvent::KeyPress);
+    }
+    return false;
 }
 
 // The packaged reader needs only its own resources. Static HTML may additionally

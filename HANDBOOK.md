@@ -102,6 +102,7 @@ Standard and Vim shortcuts work side by side. Uppercase Vim letters mean Shift p
 | Keys | Action |
 | --- | --- |
 | Ctrl+O / Ctrl+Shift+O | Open files / a folder |
+| Hold Alt | Show the numbers of the first nine tabs |
 | Alt+1 through Alt+9 | Select a tab by position |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Alt+PgUp / Alt+PgDn | Scroll the tab strip left or right |

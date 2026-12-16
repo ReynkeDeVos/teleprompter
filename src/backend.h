@@ -30,6 +30,7 @@ class Backend : public QWebEngineUrlRequestInterceptor {
 public:
     Backend();
     ~Backend() override;
+    Q_INVOKABLE void trackAlt(QObject *window) { window->installEventFilter(this); }
     Q_INVOKABLE void highlight(const QString &request);
     bool restore();
     Q_INVOKABLE QVariantMap positions() const { return m_positions; }
@@ -61,6 +62,7 @@ public:
     Q_INVOKABLE void openUrls(const QList<QUrl> &urls);
 
 signals:
+    void altHeldChanged(bool held);
     void folderChanged();
     void tabsChanged();
     void tabClosed(const QString &path);
@@ -78,6 +80,7 @@ private slots:
     void picked(uint response, const QVariantMap &data, const QDBusMessage &message);
 
 private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void saveSession() const;
     void rememberTab(const QString &path, const QString &root);
     void load();
