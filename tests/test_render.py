@@ -346,6 +346,21 @@ class RendererTests(unittest.TestCase):
                 )
                 self.assertEqual(text(html), source)
 
+    def test_double_comment_needs_a_space_after_each_slash_pair(self):
+        for lang in ("cs", "js", "ts"):
+            source = "// // dsf"
+            self.assertEqual(next(ranges(source, lang)), ["c", 0, 3, "bc-strike", 3, 9])
+            self.assertIn('class="bc-strike">// dsf</span>', render(source, lang))
+            for plain in (
+                "//// dsf",
+                "// //",
+                "// //dsf",
+                "// //:dsf",
+                "//\t// dsf",
+                '"// // dsf"',
+            ):
+                self.assertNotIn("bc-strike", render(plain, lang), plain)
+
     def test_fenced_tags_and_aliases(self):
         html = render(
             "```ts title\n// # Title\n// ? Why\n// // old\n// * Good\n"
