@@ -66,6 +66,14 @@ void Backend::setZoom(int percent) {
     emit zoomChanged();
 }
 
+void Backend::setChaptersOpen(bool open) {
+    if (m_path.isEmpty() || open == chaptersOpen()) return;
+    if (open) m_chaptersOpen.insert(m_path);
+    else m_chaptersOpen.remove(m_path);
+    saveSession();
+    emit chaptersOpenChanged();
+}
+
 void Backend::saveSession() const {
     if (qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) return;
     QSettings settings;
@@ -78,6 +86,7 @@ void Backend::saveSession() const {
         settings.setValue("path", m_tabs[i]);
         settings.setValue("folder", m_roots.value(m_tabs[i]));
         settings.setValue("zoom", m_zoom.value(m_tabs[i], 100));
+        if (m_chaptersOpen.contains(m_tabs[i])) settings.setValue("chaptersOpen", true);
         if (m_positions.contains(m_tabs[i])) settings.setValue("position", m_positions.value(m_tabs[i]));
         if (m_htmlScroll.value(m_tabs[i]) > 0) settings.setValue("htmlY", m_htmlScroll.value(m_tabs[i]));
     }
@@ -102,6 +111,7 @@ bool Backend::restore() {
         const auto path = settings.value("path").toString();
         restoreTab(path, settings.value("folder").toString(), settings.value("zoom", legacyZoom).toInt());
         if (!m_roots.contains(path)) continue;
+        if (settings.value("chaptersOpen").toBool()) m_chaptersOpen.insert(path);
         const auto position = settings.value("position").toList();
         if (position.size() == 3) m_positions.insert(path, position);
         if (settings.contains("htmlY")) setHtmlScroll(path, settings.value("htmlY").toDouble());
@@ -157,6 +167,7 @@ void Backend::closeTab(int index) {
     m_positions.remove(path);
     m_htmlScroll.remove(path);
     m_zoom.remove(path);
+    m_chaptersOpen.remove(path);
     m_previews.remove(path);
     emit tabClosed(path);
     emit tabsChanged();
@@ -184,6 +195,7 @@ void Backend::open(const QString &path, bool fromTree) {
     m_html.clear();
     emit pathChanged();
     emit zoomChanged();
+    emit chaptersOpenChanged();
     load();
 }
 

@@ -29,7 +29,21 @@ function restorePosition() {
     const block = document.body.children[pos[0]]
     scrollTo(0, block ? block.offsetTop + pos[1] : pos[2])
 }
-let revision, pieces, first, last
+function addCopyButton(code) {
+    const button = document.createElement("button")
+    button.className = "copy"
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h13v13H8zM16 5V3H3v13h2"/><path d="M4 12l5 5L20 6"/></svg>'
+    button.onclick = async () => {
+        await navigator.clipboard.writeText(code.textContent)
+        button.classList.add("copied")
+        setTimeout(() => button.classList.remove("copied"), 1200)
+    }
+    code.after(button)
+}
+let revision, pieces, first, last, headings
+function jumpToChapter(index) {
+    headings[index]?.scrollIntoView()
+}
 function render(path, html, style, page) {
     revision = page
     CSS.highlights.clear()
@@ -38,10 +52,15 @@ function render(path, html, style, page) {
     currentFile = path
     document.body.classList.toggle("source", !/\.(md|markdown|mdx|mdown|mkd)$/i.test(path))
     document.body.innerHTML = html
+    document.querySelectorAll("body:not(.source) pre > code").forEach(addCopyButton)
+    headings = document.querySelectorAll("h1,h2,h3,h4,h5,h6")
     pieces = document.querySelectorAll("code[data-lazy] > span")
     applyStyle(...style)
     restorePosition()
-    return pieces.length > 0
+    return {
+        lazy: pieces.length > 0,
+        chapters: Array.from(headings, h => ({level: Number(h.tagName[1]), title: h.textContent.trim()}))
+    }
 }
 function stylePage(path, style) {
     // A tab switch can update the zoom while the previous document is still visible.
@@ -50,7 +69,7 @@ function stylePage(path, style) {
     applyStyle(...style)
     restorePosition()
 }
-function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset) {
+function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset, copyLabel) {
     const root = document.documentElement
     // A previous theme may have supplied additional syntax colors.
     root.style.cssText = ""
@@ -62,6 +81,7 @@ function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset) {
     root.style.setProperty("--top-inset", topInset + "px")
     document.body.style.fontFamily = textFont ? JSON.stringify(textFont) + ", system-ui, sans-serif" : ""
     root.style.setProperty("--code-font", codeFont ? JSON.stringify(codeFont) : "")
+    for (const button of document.querySelectorAll(".copy")) button.ariaLabel = copyLabel
 }
 
 // Inline chunks preserve wrapping and cross-boundary Find matches, even in minified files.
