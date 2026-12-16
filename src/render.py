@@ -10,9 +10,13 @@ from functools import lru_cache
 from html import escape
 from threading import Lock
 from time import monotonic
+from typing import ClassVar
 
+from pygments.lexer import inherit
 from pygments.lexers import get_all_lexers, get_lexer_by_name
-from pygments.token import STANDARD_TYPES, Comment, Whitespace
+from pygments.lexers.shell import BashLexer, BashSessionLexer, TcshLexer
+from pygments.lexers.textfmts import HttpLexer
+from pygments.token import STANDARD_TYPES, Comment, Name, Text, Whitespace
 
 ALIASES = {
     "htm": "html",
@@ -151,6 +155,7 @@ LANGUAGES = {
     alias for _, aliases, _, _ in get_all_lexers(plugins=False) for alias in aliases
 }
 CHUNK = 4096
+CALL = re.compile(r"[ \t]*\(")
 # One style per group for both ordinary spans and viewport highlights.
 STYLES = {
     name: group.split()[0]
@@ -166,18 +171,57 @@ STYLES = {
     )
     for name in group.split()
 }
-lexer_for = lru_cache(maxsize=32)(get_lexer_by_name)
+
+
+class SnippetHttpLexer(HttpLexer):
+    # Lecture snippets often omit the HTTP version or start directly with headers.
+    tokens: ClassVar = {
+        "root": [
+            inherit,
+            (r"[A-Z]+ +\S+ *\r?\n", Text, "headers"),
+            (r"(?=[A-Za-z][\w-]*:)", Text, "headers"),
+        ]
+    }
+
+
+@lru_cache(maxsize=32)
+def lexer_for(key):
+    return SnippetHttpLexer() if key == "http" else get_lexer_by_name(key)
 
 
 def tokens_for(source, key):
     # Some lexers need a final newline to recognize the last line comment.
     text = source if source.endswith("\n") else source + "\n"
-    for offset, kind, value in lexer_for(key).get_tokens_unprocessed(text):
+    lexer = lexer_for(key)
+    shell = isinstance(lexer, (BashLexer, BashSessionLexer, TcshLexer))
+    calls = key in {"cs", "py", "js", "jsx", "ts", "tsx"}
+    command = True
+    for offset, kind, value in lexer.get_tokens_unprocessed(text):
         if offset + len(value) > len(source):
             value = value[:-1]
         if not value:
             continue
         css = None if kind is Whitespace else STANDARD_TYPES.get(kind)
+        # These lexers often return ordinary names for calls, including obj.method().
+        if (
+            calls
+            and kind in (Name, Name.Other)
+            and CALL.match(text, offset + len(value))
+        ):
+            css = "nf"
+        if shell:
+            # Shell lexers leave external commands and options as plain text.
+            if kind in Name.Variable:
+                css = "shell-var"
+            elif kind is Text:
+                if command and re.fullmatch(r"[\w./][\w./+-]*", value):
+                    css = "nf"
+                elif re.fullmatch(r"--?[a-zA-Z][\w-]*", value):
+                    css = "kc"
+            if (kind in Text and value.isspace()) or kind in Comment:
+                command = command or "\n" in value
+            else:
+                command = css == "gp" or value in {"|", "||", "&&", ";"}
         if kind in Comment and (match := TAG.match(value)):
             tag = TAGS.get(match[1].lower())
             if tag:

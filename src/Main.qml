@@ -44,7 +44,7 @@ ApplicationWindow {
     readonly property color accent: ink.accent
     readonly property color soft: vscode ? (light ? "#606060" : "#8c8c8c") : Qt.alpha(fg, .76)
     readonly property color line: vscode ? (light ? "#f0f1f2" : "#2a2b2c") : Qt.alpha(fg, .13)
-    readonly property color hover: Qt.alpha(fg, .08)
+    readonly property color hover: vscode ? (light ? "#14000000" : "#14ffffff") : Qt.alpha(fg, .08)
     readonly property color side: vscode ? (light ? "#fafafd" : "#191a1b") : Qt.tint(color, Qt.rgba(0,0,0,light ? .035 : .14))
     color: ink.background
     Material.theme: light ? Material.Light : Material.Dark
@@ -170,8 +170,8 @@ ApplicationWindow {
     Shortcut { sequence: "L"; enabled: tree.activeFocus; onActivated: tree.goRight() }
 
     component PopupBackground: Rectangle {
-        color: win.side
-        border.color: Qt.alpha(win.fg, .22)
+        color: win.vscode && !win.light ? "#202122" : win.side
+        border.color: win.vscode ? (win.light ? "#e4e5e6" : win.line) : Qt.alpha(win.fg, .22)
         radius: theme.radius
     }
 
@@ -466,7 +466,8 @@ ApplicationWindow {
                 TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: backend.closeTab(tab.index) }
                 background: Rectangle {
                     radius: 4
-                    color: tab.active ? Qt.alpha(win.accent, .20) : tab.hovered ? win.hover : "transparent"
+                    color: tab.active ? (win.vscode ? win.color : Qt.alpha(win.accent, .20))
+                                      : tab.hovered ? (win.vscode ? win.color : win.hover) : "transparent"
                     border.width: tab.visualFocus ? 1 : 0
                     border.color: win.accent
                 }
@@ -602,8 +603,14 @@ ApplicationWindow {
                 implicitHeight: 34
                 implicitWidth: tree.width
                 radius: Math.min(4,theme.radius)
-                color: active ? Qt.alpha(win.accent, mouse.containsMouse ? .34 : .26)
-                              : mouse.containsMouse ? Qt.alpha(win.fg, .14) : "transparent"
+                color: {
+                    if (win.vscode) {
+                        if (active) return win.light ? "#25000000" : "#22ffffff"
+                        return mouse.containsMouse ? win.hover : "transparent"
+                    }
+                    return active ? Qt.alpha(win.accent, mouse.containsMouse ? .34 : .26)
+                                  : mouse.containsMouse ? Qt.alpha(win.fg, .14) : "transparent"
+                }
                 border.color: win.accent
                 border.width: tree.activeFocus && tree.currentRow === row ? 1 : 0
                 Accessible.name: fileName
@@ -678,6 +685,7 @@ ApplicationWindow {
                 rightPadding: 10
                 focusPolicy: Qt.TabFocus
                 Accessible.name: modelData.title
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
                     radius: Math.min(4, theme.radius)
                     color: chapter.hovered ? win.hover : "transparent"
@@ -726,8 +734,9 @@ ApplicationWindow {
                     if (file === backend.path) callback(/^https?:\/\//i.test(url) ? url : "")
                 })
             }
+            onLinkHovered: url => linkHint.text = url.toString()
             onScrollPositionChanged: {
-                pointer.clearHint()
+                linkHint.text = ""
                 scheduleColors()
                 saveDelay.restart()
             }
@@ -834,7 +843,7 @@ ApplicationWindow {
                     ++page.revision
                     findBar.clearMatches()
                     saveDelay.restart()
-                    pointer.clearHint()
+                    linkHint.text = ""
                     if (!backend.path) win.revealTree()
                     else {
                         win.drawer = false
@@ -896,21 +905,7 @@ ApplicationWindow {
         // Intercept Ctrl+wheel before WebEngine can apply its own zoom.
         MouseArea {
             anchors.fill: parent
-            id: pointer
             acceptedButtons: Qt.LeftButton
-            hoverEnabled: page.visible
-            property int requestId: 0
-            function clearHint() {
-                ++requestId
-                linkHint.text = ""
-            }
-            onPositionChanged: {
-                const request = ++requestId
-                page.linkAt(mouseX, mouseY, url => {
-                    if (request === requestId && containsMouse) linkHint.text = url
-                })
-            }
-            onExited: clearHint()
             onPressed: mouse => {
                 mouse.accepted = page.visible && !!(mouse.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
             }
@@ -1004,6 +999,23 @@ ApplicationWindow {
         background: PopupBackground {}
         onAboutToShow: theme.reload()
         delegate: Setting { objectName: "themeMenu" }
+        Setting { objectName: "fontsButton"; text: qsTr("Fonts…"); onTriggered: fonts.open() }
+        Setting {
+            text: qsTr("Auto-hide toolbar")
+            key: "Z"
+            checkable: true
+            checked: prefs.autoHide
+            onTriggered: win.toggleZen()
+        }
+        Setting {
+            objectName: "formatButton"
+            text: qsTr("Format preview")
+            checkable: true
+            checked: prefs.formatPreview
+            onTriggered: { prefs.formatPreview = !prefs.formatPreview; backend.formatted = prefs.formatPreview }
+        }
+        Setting { text: qsTr("Keyboard shortcuts"); key: "F1"; onTriggered: help.open() }
+        MenuSeparator {}
         Repeater {
             model: ["Omarchy · Auto", "VS Code · Dark 2026", "VS Code · Light 2026"]
             ThemeSetting {
@@ -1031,23 +1043,6 @@ ApplicationWindow {
                 }
             }
         }
-        MenuSeparator {}
-        Setting {
-            text: qsTr("Auto-hide toolbar")
-            key: "Z"
-            checkable: true
-            checked: prefs.autoHide
-            onTriggered: win.toggleZen()
-        }
-        Setting {
-            objectName: "formatButton"
-            text: qsTr("Format preview")
-            checkable: true
-            checked: prefs.formatPreview
-            onTriggered: { prefs.formatPreview = !prefs.formatPreview; backend.formatted = prefs.formatPreview }
-        }
-        Setting { objectName: "fontsButton"; text: qsTr("Fonts…"); onTriggered: fonts.open() }
-        Setting { text: qsTr("Keyboard shortcuts"); key: "F1"; onTriggered: help.open() }
     }
     FontPicker {
         id: fonts
