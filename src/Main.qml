@@ -84,6 +84,7 @@ ApplicationWindow {
     function zoom(delta) { backend.zoom += delta }
     function jump(amount) { reader.runJavaScript("scrollBy(0, innerHeight * " + amount + ")", 1) }
     Component.onCompleted: {
+        backend.trackAlt(win)
         if (!backend.path) revealTree()
     }
     // The WebEngine renderer runs in another process. Flush its last scroll before closing.
@@ -120,6 +121,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Shift+E", "Ctrl+H"]; onActivated: win.focusTree() }
     Shortcut { sequence: "Ctrl+L"; onActivated: win.focusDocument() }
     Instantiator {
+        id: tabShortcuts
         model: 9
         delegate: Shortcut {
             required property int index
@@ -317,7 +319,7 @@ ApplicationWindow {
         z: 5
         width: parent.width
         height: header.shown ? header.height : 14
-        visible: !win.reading
+        visible: !win.reading || header.showNumbers
         HoverHandler {
             id: nearTop
             onHoveredChanged: if (hovered) header.revealed = true
@@ -336,12 +338,18 @@ ApplicationWindow {
         height: bar.height + 17 + (secondRow ? 38 : 0)
         color: win.vscode ? win.side : win.color
         property bool revealed: true
+        property bool altHeld: false
+        Connections {
+            target: backend
+            function onAltHeldChanged(held) { header.altHeld = held }
+        }
         readonly property bool hasTabs: backend.tabs.length > 1 || (!backend.path && backend.tabs.length > 0)
+        readonly property bool showNumbers: altHeld && hasTabs
         readonly property bool secondRow: hasTabs ? win.compact : win.width < 520 && !!win.filename
         readonly property int reservedHeight: !win.reading && !prefs.autoHide ? height : 0
         readonly property int overlayHeight: !win.reading && prefs.autoHide ? height : 0
         readonly property bool held: !prefs.autoHide || options.visible || fonts.visible || help.visible
-        readonly property bool shown: !win.reading && (revealed || held)
+        readonly property bool shown: showNumbers || (!win.reading && (revealed || held))
         opacity: shown ? 1 : 0
         visible: opacity > 0
         enabled: shown
@@ -488,7 +496,21 @@ ApplicationWindow {
                     border.color: win.accent
                 }
                 Label {
-                    anchors { left: parent.left; leftMargin: 10; right: closeButton.left; verticalCenter: parent.verticalCenter }
+                    id: number
+                    objectName: "tabNumber" + tab.index
+                    visible: header.showNumbers && tab.index < tabShortcuts.count
+                    anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
+                    width: 20; height: 20
+                    text: tab.index + 1
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: win.color
+                    background: Rectangle { radius: 4; color: win.fg }
+                }
+                Label {
+                    anchors { left: parent.left; leftMargin: number.visible ? 34 : 10; right: closeButton.left; verticalCenter: parent.verticalCenter }
                     text: tab.modelData.split("/").pop()
                     textFormat: Text.PlainText
                     font.pixelSize: 13
@@ -1182,7 +1204,8 @@ ApplicationWindow {
                          ["Move file tree edge", "Alt+← / →"], ["Move chapter edge", "Alt+Shift+← / →"],
                          ["Focus file tree", "Ctrl+H · Ctrl+Shift+E"], ["Focus document", "Ctrl+L"],
                          ["Navigate tree", "← ↓ ↑ → · h j k l"]],
-                        [["Select tab", "Alt+1 … 9"], ["Next tab", "Ctrl+Tab · Ctrl+PgDn · L · ]b"],
+                        [["Show tab numbers", "Hold Alt"], ["Select tab", "Alt+1 … 9"],
+                         ["Next tab", "Ctrl+Tab · Ctrl+PgDn · L · ]b"],
                          ["Previous tab", "Ctrl+Shift+Tab · Ctrl+PgUp · H · [b"], ["Close tab", "Ctrl+W"],
                          ["Scroll tabs", "Alt+PgUp / PgDn"]],
                         [["Scroll", "↓ / ↑ · j / k"], ["Half page", "Ctrl+D / Ctrl+U"],

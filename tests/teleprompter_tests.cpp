@@ -717,6 +717,13 @@ private slots:
         const auto folderTop = folder->mapToScene({0., 0.}).y();
         QVERIFY(folderTop >= header->height());
         QCOMPARE(backend.tabs().size(), 2);
+        auto *number = item(header, "tabNumber1");
+        QVERIFY(number && !number->isVisible());
+        QTest::keyPress(window, Qt::Key_Alt);
+        QVERIFY(number->isVisible());
+        QCOMPARE(number->property("text").toString(), "2");
+        QTest::keyRelease(window, Qt::Key_Alt);
+        QVERIFY(!number->isVisible());
         QTest::keyClick(window, Qt::Key_2, Qt::AltModifier);
         QCOMPARE(backend.path(), library.filePath("Code/data.json"));
         QTest::keyClick(window, Qt::Key_1, Qt::AltModifier);
@@ -792,6 +799,12 @@ private slots:
         QTRY_COMPARE(QSettings().value("autoHide").toBool(), true);
         QTRY_VERIFY(!toolbar->isVisible());
         QVERIFY(!panel->isVisible());
+        QTest::keyPress(window, Qt::Key_Alt);
+        QTRY_COMPARE(header->opacity(), 1.);
+        auto *firstNumber = item(header, "tabNumber0");
+        QVERIFY(firstNumber && firstNumber->isVisible());
+        QTest::keyRelease(window, Qt::Key_Alt);
+        QTRY_VERIFY(!toolbar->isVisible());
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(panel->isVisible());
         QCOMPARE(page->width(), width);
