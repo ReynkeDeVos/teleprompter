@@ -61,9 +61,11 @@ body:not(.source) pre { position: relative; padding-right: 32px; min-height: 12p
 .copy {
     position: absolute; top: 3px; right: 3px; width: 26px; height: 26px;
     padding: 5px; background: transparent; color: var(--soft); border: 0; border-radius: 4px;
-    opacity: 0; cursor: pointer; user-select: none;
+    opacity: 0; cursor: pointer; user-select: none; transition: opacity .15s ease;
 }
-pre:hover .copy, .copy:focus-visible, .copy.copied { opacity: 1 }
+pre:hover .copy { opacity: 1; transition-delay: .12s }
+.copy:is(:focus-visible,.copied) { opacity: 1; transition: none }
+@media (prefers-reduced-motion: reduce) { .copy { transition: none } }
 .copy:is(:hover,:focus-visible) { background: var(--line); color: var(--foreground) }
 .copy:focus-visible { outline: 1px solid var(--accent) }
 .copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
@@ -81,6 +83,7 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
 .nc,::highlight(nc) { color: var(--syntax-class, var(--yellow)) }
 .nn,::highlight(nn) { color: var(--syntax-namespace, var(--yellow)) }
 .n,::highlight(n) { color: var(--syntax-variable, var(--foreground)) }
+.shell-var,::highlight(shell-var) { color: var(--syntax-shell-variable, var(--syntax-variable, var(--foreground))) }
 .nt,::highlight(nt) { color: var(--syntax-tag, var(--yellow)) }
 .na,::highlight(na) { color: var(--syntax-attribute, var(--yellow)) }
 .mi,::highlight(mi) { color: var(--syntax-number, var(--orange)) }
@@ -107,6 +110,7 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
     --widget-border: light-dark(#e2e2e5, #2a2b2c);
     --quote: light-dark(#eaeaea, #242526);
     --soft: light-dark(#202020, #bfbfbf);
+    scrollbar-color: light-dark(#646464c0, #a8a9aa85) var(--background);
 }
 .vscode ::selection { background: light-dark(#0069cc40, #276782dd) }
 .vscode :is(h1,h2,h3,h4,h5,h6) { margin: 24px 0 16px; text-wrap: wrap }
@@ -123,13 +127,18 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
 .vscode :not(pre) > code {
     color: light-dark(#3b3b3b, #8c8c8c);
     background: light-dark(#0000001f, #262626);
-    padding: .1em .2em;
+}
+.vscode.light blockquote :not(pre) > code {
+    /* Match the composited gray of inline code on VS Code's light quote background. */
+    background: #cecece;
 }
 .vscode .link[href] { text-decoration: none }
+.vscode .link[href] code { text-decoration: underline }
 .vscode .link[href]:hover { text-decoration: underline; color: light-dark(#0069cc, #53a5ca) }
 .vscode body {
     --syntax-function: light-dark(#8250df, #d2a8ff);
     --syntax-variable: light-dark(#1f2328, #c9d1d9);
+    --syntax-shell-variable: var(--yellow);
     --syntax-attribute: var(--syntax-variable);
     --syntax-tag: var(--cyan);
     --syntax-escape: var(--magenta);
@@ -137,27 +146,8 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
     --syntax-punctuation: var(--foreground);
     --syntax-comment: light-dark(#6e7781, #8b949e);
 }
-.vscode .source .c { font-style: normal }
-/* VS Code uses a separate palette for Markdown snippets. */
-.vscode body:not(.source) {
-    --magenta: light-dark(#0000ff, #569cd6);
-    --blue: light-dark(#007acc, #4ec9b0);
-    --orange: light-dark(#008000, #b8d7a3);
-    --green: light-dark(#a31515, #d69d85);
-    --yellow: var(--orange);
-    --syntax-function: light-dark(#808080, #dcdcdc);
-    --syntax-type: light-dark(#a31515, #4ec9b0);
-    --syntax-boolean: light-dark(#a31515, #569cd6);
-    --syntax-operator: var(--foreground);
-    --syntax-variable: var(--foreground);
-    --syntax-tag: var(--magenta);
-    --syntax-attribute: light-dark(#a31515, #9cdcfe);
-    --syntax-decorator: light-dark(#2b91af, #9b9b9b);
-    --syntax-escape: var(--green);
-    --syntax-regexp: light-dark(#811f3f, #9a5334);
-    --syntax-comment: light-dark(#008000, #57a64a);
-}
-.vscode body:not(.source) pre[data-lang^="json" i] { --syntax-tag: light-dark(#f00, #9cdcfe) }
+.vscode .c { font-style: normal }
+.vscode pre[data-lang="http" i] { --syntax-attribute: var(--blue) }
 </style>
 <script src="reader.js"></script><body></body>
 </html>

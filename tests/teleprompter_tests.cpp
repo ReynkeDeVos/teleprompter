@@ -732,6 +732,9 @@ private slots:
         QVERIFY(write(library.filePath("Book.md"),
                       "# Lecture\n\n[Reference](https://example.com) [Docs](https://example.org/docs)\n\n"
                       "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
+                      "```http\nOPTIONS /posts\nOrigin: https://example.com\n```\n\n"
+                      "```bash\n# ! Demo\ncurl \"$HOST\"\n```\n\n"
+                      "```cs\n// Demo\napp.UseCors(\"Frontend\");\n```\n\n"
                       + paragraphs + "## Lecture\n\n" + paragraphs));
         backend.open(library.filePath("Book.md"));
 
@@ -790,8 +793,12 @@ private slots:
         };
         const auto start = point("blockquote p", 10);
         const auto end = point("pre code", 65);
-        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy').length"), 1.);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy').length"), 4.);
+        const auto copyOpacity = "Number(getComputedStyle(document.querySelector('.copy')).opacity)";
+        QTest::mouseMove(window, end);
+        QTRY_COMPARE(measure(page, copyOpacity), 1.);
         QTest::mouseMove(window, start);
+        QTRY_COMPARE(measure(page, copyOpacity), 0.);
         QTest::mousePress(window, Qt::LeftButton, {}, start);
         QTest::mouseMove(window, (start + end) / 2);
         QTest::mouseMove(window, end);
@@ -806,7 +813,7 @@ private slots:
         }
         const auto copy = point("button.copy", 12);
         QTest::mouseMove(window, copy);
-        QTRY_COMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.copy')).opacity)"), 1.);
+        QTRY_COMPARE(measure(page, copyOpacity), 1.);
         QTest::mouseClick(window, Qt::LeftButton, {}, copy);
         QTRY_COMPARE_WITH_TIMEOUT(clipboard->text(), "if 1 < 2:\n    print(42)\n", 1500);
         QTRY_COMPARE(measure(page, "document.querySelectorAll('.copied').length"), 1.);
@@ -817,7 +824,10 @@ private slots:
         QTRY_VERIFY(chapters->isVisible());
         QTRY_VERIFY(item(chapters, "chapter1"));
         auto *chapter = item(chapters, "chapter1");
-        QTest::mouseClick(window, Qt::LeftButton, {}, chapter->mapToScene({40, 15}).toPoint());
+        const auto chapterPoint = chapter->mapToScene({40, 15}).toPoint();
+        QTest::mouseMove(window, chapterPoint);
+        QTRY_COMPARE(window->cursor().shape(), Qt::PointingHandCursor);
+        QTest::mouseClick(window, Qt::LeftButton, {}, chapterPoint);
         QTRY_VERIFY(measure(page, "scrollY") > 900);
         QVERIFY(chapters->isVisible());
         QTest::keyClick(window, Qt::Key_Home);
@@ -1008,6 +1018,11 @@ private slots:
         };
         QCOMPARE(window->color(), QColor("#fafafa"));
         openOptions();
+        auto *fontsButton = item(window->contentItem(), "fontsButton");
+        auto *formatButton = item(window->contentItem(), "formatButton");
+        auto *firstTheme = item(window->contentItem(), "mode0");
+        QVERIFY(fontsButton && formatButton && firstTheme);
+        QVERIFY(fontsButton->y() < formatButton->y() && formatButton->y() < firstTheme->y());
         auto *dark = item(window->contentItem(), "mode1");
         QVERIFY(dark);
         QTest::mouseMove(window, dark->mapToScene({55., 18.}).toPoint());
@@ -1029,9 +1044,14 @@ private slots:
         QTRY_COMPARE(window->color(), QColor("#ffffff"));
         QCOMPARE(panel->property("color").value<QColor>(), QColor("#fafafd"));
         QTRY_COMPARE(measure(page, "Number(getComputedStyle(document.body).color === 'rgb(32, 32, 32)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .mi')).color === 'rgb(0, 128, 0)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .mi')).color === 'rgb(5, 80, 174)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote')).borderLeftColor === 'rgb(240, 241, 242)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).color === 'rgb(59, 59, 59)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).backgroundColor === 'rgb(206, 206, 206)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .na')).color === 'rgb(5, 80, 174)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre[data-lang=cs] .nf')).color === 'rgb(130, 80, 223)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .c')).color === 'rgb(110, 119, 129)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.bc-alert')).color === 'rgb(189, 41, 12)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre')).borderLeftColor === 'rgb(226, 226, 229)')"), 1.);
         QCOMPARE(measure(page, "parseFloat(getComputedStyle(document.querySelector('pre')).borderLeftWidth)"), 1.);
         const auto row = tree->mapToScene({60., 51.}).toPoint();
@@ -1040,12 +1060,12 @@ private slots:
         auto *entry = content->childAt(60, 51);
         QVERIFY(entry);
         QTest::mouseMove(window, row);
-        QTRY_VERIFY(entry->property("color").value<QColor>().alphaF() > .13);
+        QTRY_COMPARE(entry->property("color").value<QColor>(), QColor("#14000000"));
         QTest::mouseMove(window, {1, 1});
         QTRY_COMPARE(entry->property("color").value<QColor>().alpha(), 0);
         auto *selected = content->childAt(60, 85);
         QVERIFY(selected);
-        QVERIFY(selected->property("color").value<QColor>().alphaF() > .25);
+        QCOMPARE(selected->property("color").value<QColor>(), QColor("#25000000"));
         selectOption("mode1");
         QTRY_COMPARE(window->color(), QColor("#121314"));
         QTRY_COMPARE(QSettings().value("mode").toInt(), 1);
@@ -1053,7 +1073,12 @@ private slots:
         QCOMPARE(measure(page, "document.querySelectorAll('blockquote > p').length"), 2.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote')).backgroundColor === 'rgb(36, 37, 38)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).color === 'rgb(140, 140, 140)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .mi')).color === 'rgb(184, 215, 163)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).backgroundColor === 'rgb(38, 38, 38)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .na')).color === 'rgb(121, 192, 255)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre[data-lang=cs] .nf')).color === 'rgb(210, 168, 255)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .c')).color === 'rgb(139, 148, 158)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.bc-alert')).color === 'rgb(255, 113, 88)')"), 1.);
+        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .mi')).color === 'rgb(121, 192, 255)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote')).borderLeftColor === 'rgb(42, 43, 44)')"), 1.);
         QCOMPARE(measure(page, "parseFloat(getComputedStyle(document.querySelector('blockquote')).borderLeftWidth)"), 5.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre')).backgroundColor === 'rgb(36, 37, 38)')"), 1.);

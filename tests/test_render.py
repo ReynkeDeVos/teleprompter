@@ -18,6 +18,63 @@ def text(html):
 
 
 class RendererTests(unittest.TestCase):
+    def test_http_headers_with_and_without_request_line(self):
+        for request in ("", "OPTIONS /posts\n", "GET /posts HTTP/1.1\n"):
+            source = (
+                request
+                + "Origin: https://example.com\nAccess-Control-Request-Method: POST"
+            )
+            html = render(source, "http")
+            self.assertEqual(text(html), source)
+            self.assertIn('<span class="na">Origin</span>', html)
+            self.assertIn('<span class="na">Access-Control-Request-Method</span>', html)
+            self.assertIn("na", next(ranges(source, "http")))
+            if request:
+                self.assertIn(f'class="nf">{request.split()[0]}</span>', html)
+                self.assertIn('class="nn">/posts</span>', html)
+
+    def test_shell_commands_keep_arguments_and_tagged_comments_distinct(self):
+        for lang in ("bash", "zsh", "csh", "console"):
+            prefix = "$ " if lang == "console" else "# ! Demo\n  "
+            source = prefix + 'curl -s "$HOST" | jq . && echo curl\n'
+            html = render(source, lang)
+            self.assertEqual(text(html), source)
+            self.assertEqual(re.findall(r'class="nf">([^<]+)', html), ["curl", "jq"])
+            self.assertIn('class="kc">-s</span>', html)
+            self.assertEqual(next(ranges(source, lang)).count("nf"), 2)
+        self.assertIn('class="bc-alert"', render("# ! Demo", "bash"))
+
+    def test_shell_command_positions(self):
+        source = 'if test -f x; then ls; fi\nfor x in a b; do cat "$x"; done\necho "$(curl -s x)"\nFOO=1 make build'
+        html = render(source, "bash")
+        self.assertEqual(
+            re.findall(r'class="nf">([^<]+)', html), ["ls", "cat", "curl", "make"]
+        )
+
+    def test_constructors_and_methods(self):
+        for lang in ("cs", "ts", "js", "py"):
+            source = ("" if lang == "py" else "new ") + "HttpClient().send()"
+            html = render(source, lang)
+            self.assertIn('class="nc">HttpClient</span>', html)
+            self.assertIn('class="nf">send</span>', html)
+
+    def test_snippets_and_files_share_call_and_comment_styles(self):
+        for lang, ext, mark in (
+            ("csharp", "cs", "//"),
+            ("python", "py", "#"),
+            ("typescript", "ts", "//"),
+        ):
+            source = f'{mark} Comment\n{mark} ? Why\napp.run("test")\n'
+            standalone = render(source, ext)
+            snippet = render(f"```{lang}\n{source}```", "md")
+            self.assertIn(
+                standalone, snippet.replace(f'data-lang="{lang}"', f'data-lang="{ext}"')
+            )
+            self.assertIn('class="nf">run</span>', snippet)
+            self.assertIn('class="bc-question"', snippet)
+            self.assertIn('class="c"', snippet)
+            self.assertIn("nf", next(ranges(source, ext)))
+
     def test_dense_json_keeps_every_record_with_bounded_markup(self):
         source = '[{"price":20},' + '{"price":30},' * 160000 + '"<last>&"]'
         html = render(source, "json")
