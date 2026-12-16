@@ -84,15 +84,57 @@ class RendererTests(unittest.TestCase):
                 "py",
                 r'print("apple" not in fruits, len(fruits), 3.14, True, "\n")',
                 {
-                    "print": "nb",
-                    "not": "flow",
-                    "in": "flow",
-                    "fruits": "plain",
-                    "len": "nb",
+                    "print": "function-name",
+                    "not": "literal",
+                    "in": "literal",
+                    "fruits": "n",
+                    "len": "function-name",
                     "3.14": "mi",
-                    "True": "kc",
+                    "True": "constant",
                     r"\n": "se",
                 },
+            ),
+            (
+                "py",
+                'from math import sqrt\ndef show(x: int) -> str:\n    return f"{sqrt(x)}"',
+                {
+                    "math": "nn",
+                    "sqrt": "nf",
+                    "x": "parameter",
+                    "int": "type-name",
+                    "->": "plain",
+                    "{": "bracket0",
+                    "}": "bracket0",
+                },
+            ),
+            (
+                "cs",
+                (
+                    "using BlogApi.Dtos.Posts;\nnamespace BlogApi.Tests;\n"
+                    "class Tests {\n    [Fact]\n    void Check() {\n"
+                    "        var results = new List<ValidationResult>();\n"
+                    "        Validator.Check(validateAllProperties: true);\n    }\n}"
+                ),
+                {
+                    "using": "k",
+                    "BlogApi": "nn",
+                    "Dtos": "nn",
+                    "Tests": "nc",
+                    ".": "operator",
+                    "[": "bracket1",
+                    "Fact": "type-name",
+                    "]": "bracket1",
+                    "results": "n",
+                    "List": "type-name",
+                    "<": "bracket2",
+                    "validateAllProperties": "parameter",
+                    "true": "k",
+                },
+            ),
+            (
+                "cs",
+                "using (var file = Open()) { if (file != null) return false; }",
+                {"using": "flow", "if": "flow", "null": "k", "false": "k"},
             ),
             (
                 "cs",
@@ -116,6 +158,21 @@ class RendererTests(unittest.TestCase):
                     "??": "o",
                     "=>": "o",
                 },
+            ),
+            (
+                "js",
+                "const values = [1]; for (const n of values) { console.log(n); }",
+                {
+                    "values": "constant",
+                    "of": "literal",
+                    "console": "constant",
+                    "n": "constant",
+                },
+            ),
+            (
+                "ts",
+                "const item = { price: 20 }; console.log(item.price);",
+                {"item": "constant", ":": "object-key", "20": "number", "price": "n"},
             ),
             (
                 "js",
@@ -160,6 +217,11 @@ class RendererTests(unittest.TestCase):
                     "red": "css-value",
                     "x": "constant",
                 },
+            ),
+            (
+                "css",
+                ":root { font: 20px/1.6 system-ui, sans-serif; }",
+                {"root": "selector", "/": "plain", "system-ui": "css-value"},
             ),
             (
                 "css",
@@ -220,6 +282,19 @@ class RendererTests(unittest.TestCase):
         html = render(source, "cs")
         self.assertEqual(html.count('class="n parameter">app'), 2)
         self.assertEqual(html.count('class="n">app'), 1)
+
+    def test_scoped_names_and_f_string_brackets(self):
+        source = 'def show(x):\n    return f"{x!r}"\nx = 1\nprint(x)'
+        html = render(source, "py")
+        self.assertEqual(html.count('class="n parameter">x'), 2)
+        self.assertEqual(html.count('class="n">x'), 2)
+        self.assertIn('class="s bracket0">}', html)
+        self.assertIn('class="p bracket0">(', html)
+        for lang in ("js", "ts"):
+            source = "const x = 1; { let x = 2; f(x); } f(x);"
+            html = render(source, lang)
+            self.assertEqual(html.count('class="n constant">x'), 2)
+            self.assertEqual(html.count('class="n">x'), 2)
 
     def test_dense_json_keeps_every_record_with_bounded_markup(self):
         source = '[{"price":20},' + '{"price":30},' * 160000 + '"<last>&"]'

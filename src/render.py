@@ -1,5 +1,6 @@
 """Read-only UTF-8 preview helper, isolated worker or one-shot CLI."""
 
+import builtins
 import json
 import re
 import subprocess
@@ -275,6 +276,11 @@ def base_tokens(source, key, lexer, shell):
                 if end < len(value):
                     yield offset + end, "c", value[end:]
                 continue
+        if key == "py" and css == "si" and value.endswith(("}", "{")):
+            if len(value) > 1:
+                yield offset, "s storage", value[:-1]
+            yield offset + len(value) - 1, "s interpolation", value[-1]
+            continue
         if key == "py" and css in ("sa", "si"):
             css = "s storage"
         elif key == "css" and css == "cp" and value == "!important":
@@ -296,26 +302,22 @@ FLOW = {"if", "else", "for", "while", "break", "continue", "return", "yield"}
 FLOW |= {"try", "finally", "case", "await"}
 C_FLOW = FLOW | {"do", "switch", "default", "catch", "throw"}
 CONTROL = {
-    "py": FLOW
-    | {"elif", "except", "raise", "assert", "with", "as", "pass", "match"}
-    | {"in", "not", "and", "or", "is"},
-    "cs": C_FLOW | {"foreach", "in", "using"},
+    "py": FLOW | {"elif", "except", "raise", "assert", "with", "as", "pass", "match"},
+    "cs": C_FLOW | {"foreach", "in"},
     "js": C_FLOW | {"import", "export", "from", "as"},
 }
-PY_TYPES = {"bool", "bytearray", "bytes", "complex", "dict", "float", "frozenset"}
-PY_TYPES |= {
-    "int",
-    "list",
-    "memoryview",
-    "object",
-    "set",
-    "slice",
-    "str",
-    "tuple",
-    "type",
-}
 CS_CONTEXTUAL = {"group", "select", "where", "from", "by", "value"}
-JS_MODIFIERS = {"async", "new", "extends", "private", "public", "static", "implements"}
+CS_RESOURCE = re.compile(r"\s*(?:\(|var\s+\w)")
+JS_MODIFIERS = {
+    "async",
+    "new",
+    "extends",
+    "private",
+    "public",
+    "static",
+    "implements",
+    "of",
+}
 CS_TYPE_PREFIX = {
     "new",
     "<",
@@ -346,10 +348,14 @@ def css_role(css, value, previous, previous_css):
         return "selector"
     if value == ":" and css == "o":
         return "plain"
-    if value == ":" and previous_css in ("nt", "nc", "nn"):
+    if value == ":" and (
+        previous_css in ("nt", "nc", "nn") or previous in ("", ",", "]")
+    ):
         return "selector"
     if (css == "k" and previous == "@") or value == "@":
         return "flow"
+    if css == "n" and value == "system-ui":
+        return "css-value"
     if css in ("k", "n"):
         return "attribute"
     if css == "kc" or (css == "mi" and value.startswith("#")):
@@ -358,7 +364,7 @@ def css_role(css, value, previous, previous_css):
         return "number"
     if css == "nf":
         return "builtin"
-    if value == ",":
+    if value in (",", "/"):
         return "plain"
 
 
@@ -398,19 +404,112 @@ def shell_role(css, value, previous, source, end):
         return "argument"
 
 
+def python_tokens(source, stream):
+    # Infer local names without importing or executing the lecture's Python code.
+    brackets = []
+    parameters = {}
+    names = {}
+    previous = ""
+    line_start = indent = 0
+    signature = importing = loop = module = False
+    for offset, css, value in stream:
+        if not value.strip() or css == "c" or (css and css.startswith("bc-")):
+            if "\n" in value and not brackets:
+                line_start = offset + value.rindex("\n") + 1
+                importing = loop = False
+            yield offset, css, value
+            continue
+        if line_start is not None:
+            indent = offset - line_start
+            line_start = None
+            if parameters:
+                parameters = {k: v for k, v in parameters.items() if v < indent}
+        role = None
+        if css in ("p", "s interpolation"):
+            module = False
+            if value == ")" and len(brackets) == 1:
+                signature = False
+            yield offset, bracket_style(brackets, value, css.split()[0]), value
+            previous = value
+            continue
+        if css == "kn":
+            importing = value == "import"
+        elif css == "k" and value in CONTROL["py"]:
+            loop = loop or value == "for"
+            role = "flow"
+        elif css == "k" and value in ("in", "not", "and", "or", "is"):
+            role = "flow" if value == "in" and loop else "literal"
+            loop = False
+        elif css == "nf" and previous == "def":
+            signature = True
+            names[value] = "function-name"
+            if value.startswith("__") and value.endswith("__"):
+                role = "builtin"
+        elif css == "kc":
+            role = "constant"
+        elif css == "nb":
+            if isinstance(vars(builtins).get(value), type):
+                role = "type-name"
+            elif value in ("self", "cls"):
+                role = "variable"
+            else:
+                role = "function-name"
+        elif css in ("o", "nn") and (
+            value == "."
+            or (value == "-" and source.startswith("->", offset))
+            or (value == ">" and previous == "-")
+        ):
+            role = "plain"
+        elif css == "nn":
+            names[value] = "type-name"
+        elif css == "n":
+            if signature and len(brackets) == 1 and previous in ("(", ",", "*", "**"):
+                parameters[value] = indent
+            if previous != "." and value in parameters:
+                role = "parameter"
+            elif importing:
+                role = "type-name" if value[0].isupper() else "function-name"
+                names[value] = role
+            elif (
+                previous == "."
+                and source.startswith(".", offset + len(value))
+                and module
+            ):
+                role = "type-name"
+            elif value.isupper() or (
+                previous == "." and module and value in ("pi", "e", "tau", "inf", "nan")
+            ):
+                role = "constant"
+            elif previous != ".":
+                role = names.get(value)
+        yield offset, f"{css} {role}" if role else css, value
+        if value != ".":
+            module = role == "type-name"
+        previous = value
+
+
 def tokens_for(source, key):
     lexer = lexer_for(key)
     shell = isinstance(lexer, (BashLexer, BashSessionLexer, TcshLexer))
     stream = base_tokens(source, key, lexer, shell)
     js = key in {"js", "ts", "jsx", "tsx"}
-    if not (js or shell or key in {"py", "cs", "css", "html", "json"}):
+    if key == "py":
+        yield from python_tokens(source, stream)
+        return
+    if not (js or shell or key in {"cs", "css", "html", "json"}):
         yield from stream
         return
     control = CONTROL.get("js" if js else key, ())
     previous = previous_css = ""
     brackets = []
     generic_end = 0
-    interface_depth = None
+    blocks = []
+    bindings = (
+        {"console": "constant", "Math": "constant", "JSON": "constant"} if js else {}
+    )
+    block_depth = 0
+    type_declaration = False
+    object_colon = -1
     # shortcut: infer bindings within a snippet, use a language server for project-wide resolution.
     parameters = {}
     signature = None
@@ -424,6 +523,19 @@ def tokens_for(source, key):
             yield offset, css, value
             continue
         end = offset + len(value)
+        # Pygments bundles qualified namespaces and entire C# attributes into one token.
+        if key == "cs" and css == "nn" and "." in value:
+            for part in re.finditer(r"[^.]+|\.", value):
+                style = "nn operator" if part[0] == "." else "nn"
+                yield offset + part.start(), style, part[0]
+            previous, previous_css = value, css
+            continue
+        if key == "cs" and css == "na" and re.fullmatch(r"\[\w+\]", value):
+            yield offset, bracket_style(brackets, "[", css), "["
+            yield offset + 1, "na type-name", value[1:-1]
+            yield end - 1, bracket_style(brackets, "]", css), "]"
+            previous, previous_css = "]", css
+            continue
         if (
             css == "s"
             and (js or key in ("cs", "json"))
@@ -452,8 +564,27 @@ def tokens_for(source, key):
         ):
             if value == "(" and (declaration or (js and ARROW.match(source, offset))):
                 signature = len(brackets) + 1
-            if value == "}" and interface_depth == len(brackets):
-                interface_depth = None
+            if js and value == "{":
+                if type_declaration:
+                    kind = "type"
+                elif previous == "const":
+                    kind = "destructure"
+                elif previous in ("=", "(", "[", ",", ":", "return"):
+                    kind = "object"
+                else:
+                    kind = "block"
+                    block_depth += 1
+                blocks.append((kind, {}))
+                type_declaration = False
+            if js and value == "}" and blocks:
+                kind, saved = blocks.pop()
+                if kind == "block":
+                    block_depth -= 1
+                for name, old in saved.items():
+                    if old:
+                        bindings[name] = old
+                    else:
+                        bindings.pop(name, None)
             if value == ")" and signature == len(brackets):
                 signature = None
             yield offset, bracket_style(brackets, value, css), value
@@ -465,20 +596,24 @@ def tokens_for(source, key):
         declaration = False
         if css == "k" and (value in control or shell and value.isalpha()):
             role = "flow"
-        elif key == "py":
-            declaration = previous == "def"
-            if css == "nb" and value in PY_TYPES:
-                role = "type-name"
-            elif css == "nb" and value in ("self", "cls"):
-                role = "constant"
-            elif (css in ("n", "nn") and not signature) or (
-                css == "o" and value == "."
-            ):
-                role = "plain"
         elif key == "cs" or js:
-            if js and previous == "interface":
-                interface_depth = len(brackets) + 1
-            if css == "k" and value in ("true", "false", "null"):
+            if js and previous in ("interface", "type") and css == "n":
+                type_declaration = True
+            if js and value == ";":
+                type_declaration = False
+            if key == "cs" and value == "using" and CS_RESOURCE.match(source, end):
+                role = "flow"
+            elif key == "cs" and previous == "using" and value in ("static", "var"):
+                role = "storage"
+            elif key == "cs" and css == "p" and value == ".":
+                role = "operator"
+            elif js and offset == object_colon:
+                role = "object-key"
+            elif js and css == "p" and value in (".", ",", ";") and block_depth:
+                role = "variable"
+            elif js and css == "k" and value == "void" and previous == ":":
+                role = "type-name"
+            elif js and css == "k" and value in ("true", "false", "null"):
                 role = "literal"
             elif key == "cs" and css == "k" and value in CS_CONTEXTUAL:
                 role = "variable"
@@ -505,6 +640,8 @@ def tokens_for(source, key):
                         if CALL.match(source, generic_end) and previous != "new"
                         else "type-name"
                     )
+                elif js and css == "kt" and value[0].isdigit():
+                    role = "number"
                 elif css == "kt":
                     role = "type-name" if js else None
                 elif ARROW_PARAMETER.match(source, end):
@@ -524,20 +661,29 @@ def tokens_for(source, key):
                     and source.startswith(":", end)
                 ):
                     role = "parameter"
-                elif (
-                    js
-                    and previous in ("const", "var", "let")
-                    and ARROW_ASSIGNMENT.match(source, end)
-                ):
-                    role = "function-name"
-                elif js and previous == "const":
-                    role = "constant"
-                elif js and previous in ("{", ",", ";") and source.startswith(":", end):
-                    role = (
-                        "parameter"
-                        if interface_depth == len(brackets)
-                        else "object-key"
+                elif js and (
+                    previous in ("const", "var", "let")
+                    or (
+                        blocks
+                        and blocks[-1][0] == "destructure"
+                        and previous in ("{", ",")
                     )
+                ):
+                    if ARROW_ASSIGNMENT.match(source, end):
+                        role = "function-name"
+                    elif previous not in ("var", "let"):
+                        role = "constant"
+                    # Destructured names belong to the block outside the braces.
+                    scope = len(blocks) - (2 if previous in ("{", ",") else 1)
+                    if scope >= 0:
+                        blocks[scope][1].setdefault(value, bindings.get(value))
+                    bindings[value] = role
+                elif js and previous in ("{", ",", ";") and source.startswith(":", end):
+                    if blocks and blocks[-1][0] == "object":
+                        object_colon = end
+                    role = "variable"
+                elif js and previous not in (".", "?.") and value in bindings:
+                    role = bindings[value]
                 elif (
                     value[0].isupper()
                     and previous not in (".", "?.")
