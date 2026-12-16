@@ -539,8 +539,11 @@ private slots:
                       "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
                       "```http\nOPTIONS /posts\nOrigin: https://example.com\n```\n\n"
                       "```bash\n# ! Demo\ncurl \"$HOST\"\n```\n\n"
-                      "```cs\n// Demo\napp.UseCors(\"Frontend\");\napp.Run(ctx => Task.FromResult(ctx));\n```\n\n"
-                      "```js\nconst count = 1;\n```\n\n```ts\nlet name: string;\n```\n\n"
+                      "```cs\n// Demo\nusing BlogApi.Dtos.Posts;\n[Fact]\nvoid Check() {\n"
+                      "var results = new List<ValidationResult>();\nValidate(all: true);\n"
+                      "app.Run(ctx => Task.FromResult(ctx));\n}\n```\n\n"
+                      "```js\nconst count = 1;\nconsole.log(count);\n```\n\n"
+                      "```ts\nconst book: Book = { price: 20 };\nconsole.log(book.price);\n```\n\n"
                       "```html\n<p id=\"demo\">Text</p>\n```\n\n```css\n.demo { color: red }\n```\n\n"
                       "```json\n{\"ok\": true}\n```\n\n"
                       + paragraphs + "## Lecture\n\n" + paragraphs));
@@ -883,7 +886,7 @@ private slots:
         QTRY_COMPARE(window->color(), QColor("#ffffff"));
         QCOMPARE(panel->property("color").value<QColor>(), QColor("#fafafd"));
         QTRY_COMPARE(measure(page, "Number(getComputedStyle(document.body).color === 'rgb(32, 32, 32)')"), 1.);
-        // VS Code 1.151, including the inherited Plus and VS token rules.
+        // VS Code 1.151 with semantic highlighting, Pylance and the C# extension.
         auto checkSyntax = [&](bool dark) {
             auto check = [&](QString selector, int lightColor, int darkColor) {
                 const auto script = QString(R"(
@@ -893,17 +896,26 @@ private slots:
                 QCOMPARE(measure(page, script), double(dark ? darkColor : lightColor));
             };
             check("[data-lang=py] .mi", 0x098658, 0xb5cea8);
-            check("[data-lang=py] .nb", 0x795e26, 0xdcdcaa);
+            check("[data-lang=py] .nb", 0x8250df, 0xd2a8ff);
             check("[data-lang=py] .flow", 0xaf00db, 0xc586c0);
             check("[data-lang=py] .o", 0x000000, 0xd4d4d4);
             check("[data-lang=py] .bracket0", 0x0431fa, 0xffd700);
+            check("[data-lang=cs] .k", 0xcf222e, 0xff7b72);
+            check("[data-lang=cs] .nn", 0x267f99, 0x4ec9b0);
+            check("[data-lang=cs] .nn.operator", 0x000000, 0xd4d4d4);
+            check("[data-lang=cs] .na.type-name", 0x267f99, 0x4ec9b0);
+            check("[data-lang=cs] .n", 0x1f2328, 0xc9d1d9);
+            check("[data-lang=cs] .parameter + .p + .k", 0xcf222e, 0xff7b72);
             check("[data-lang=cs] .bracket1", 0x319331, 0xda70d6);
             check("[data-lang=cs] .parameter", 0x953800, 0xffa657);
             check("[data-lang=cs] .type-name", 0x267f99, 0x4ec9b0);
             check("[data-lang=cs] .nf", 0x8250df, 0xd2a8ff);
             check("[data-lang=bash] .command", 0x953800, 0xffa657);
             check("[data-lang=js] .constant", 0x0550ae, 0x79c0ff);
+            check("[data-lang=js] .bracket0 + .n", 0x0550ae, 0x79c0ff);
             check("[data-lang=ts] .type-name", 0x267f99, 0x4ec9b0);
+            check("[data-lang=ts] .object-key", 0x001080, 0x9cdcfe);
+            check("[data-lang=ts] .number", 0x098658, 0xb5cea8);
             check("[data-lang=html] .na", 0xe50000, 0x9cdcfe);
             check("[data-lang=html] .html-string", 0x0000ff, 0xa5d6ff);
             check("[data-lang=css] .selector", 0x800000, 0xd7ba7d);
