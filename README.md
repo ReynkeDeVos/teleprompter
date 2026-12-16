@@ -2,7 +2,7 @@
 
 A Markdown viewer for live coding on Omarchy. Code blocks use VS Code editor colors and highlight all nine Better Comments Next tags.
 
-https://github.com/user-attachments/assets/aa4ac026-d013-451c-a207-964c9a8b9aa4
+https://github.com/user-attachments/assets/b3730db9-61c2-4c07-96fb-7c315bedc4de
 
 **Z** toggles Zen mode. **Ctrl+Shift+B** opens the chapter list. **Ctrl+B** toggles the file tree.
 
