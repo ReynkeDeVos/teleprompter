@@ -242,9 +242,9 @@ class RendererTests(unittest.TestCase):
     def test_multiline_ranges_and_utf16_offsets(self):
         source = "/* ! " + "x" * 9000 + ' */\nlet x = "😀";'
         first, middle, last = ranges(source, "js")
-        self.assertEqual(first, ["bc-alert", 0, 4096])
-        self.assertEqual(middle, first)
-        self.assertEqual(last[:3], ["bc-alert", 0, 816])
+        self.assertEqual(first, ["c", 0, 3, "bc-alert", 3, 4096])
+        self.assertEqual(middle, ["bc-alert", 0, 4096])
+        self.assertEqual(last[:6], ["bc-alert", 0, 814, "c", 814, 816])
         self.assertEqual(last[-6:], ["s", 825, 829, "p", 829, 830])
         source = '{"' + "k" * 6000 + '":42}'
         first, last = ranges(source, "json")
@@ -341,7 +341,9 @@ class RendererTests(unittest.TestCase):
                 source = f'"{mark} ! string"\n{mark} TODOish: no\n{mark} ! yes'
                 html = render(source, lang)
                 self.assertEqual(html.count("bc-"), 1)
-                self.assertIn('class="bc-alert"', html)
+                self.assertIn(
+                    f'class="c">{mark} </span><span class="bc-alert">! yes', html
+                )
                 self.assertEqual(text(html), source)
 
     def test_fenced_tags_and_aliases(self):
@@ -351,6 +353,8 @@ class RendererTests(unittest.TestCase):
             "md",
         )
         self.assertIn('<pre data-lang="ts"><code>', html)
+        self.assertEqual(html.count('<span class="c">// </span>'), 8)
+        self.assertIn('<span class="bc-strike">// old', html)
         self.assertEqual(
             re.findall(r'class="bc-(\w+)"', html),
             [

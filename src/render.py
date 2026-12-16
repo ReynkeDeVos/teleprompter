@@ -257,7 +257,18 @@ def base_tokens(source, key, lexer, shell):
         if kind in Comment and (match := TAG.match(value)):
             tag = TAGS.get(match[1].lower())
             if tag:
-                css = "bc-" + tag
+                # Better Comments Next leaves the comment delimiters in the theme color.
+                start = match.start(1)
+                end = len(value)
+                if value.startswith("/*") and value.endswith("*/"):
+                    end -= 2
+                elif value.startswith("<!--") and value.endswith("-->"):
+                    end -= 3
+                yield offset, "c", value[:start]
+                yield offset + start, "bc-" + tag, value[start:end]
+                if end < len(value):
+                    yield offset + end, "c", value[end:]
+                continue
         if key == "py" and css in ("sa", "si"):
             css = "s storage"
         elif key == "css" and css == "cp" and value == "!important":
