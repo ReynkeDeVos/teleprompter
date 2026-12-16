@@ -39,16 +39,19 @@ class RendererTests(unittest.TestCase):
             source = prefix + 'curl -s "$HOST" | jq . && echo curl\n'
             html = render(source, lang)
             self.assertEqual(text(html), source)
-            self.assertEqual(re.findall(r'class="nf">([^<]+)', html), ["curl", "jq"])
+            self.assertEqual(
+                re.findall(r'class="nf command">([^<]+)', html), ["curl", "jq"]
+            )
             self.assertIn('class="kc">-s</span>', html)
-            self.assertEqual(next(ranges(source, lang)).count("nf"), 2)
+            self.assertEqual(next(ranges(source, lang)).count("nf command"), 2)
         self.assertIn('class="bc-alert"', render("# ! Demo", "bash"))
 
     def test_shell_command_positions(self):
         source = 'if test -f x; then ls; fi\nfor x in a b; do cat "$x"; done\necho "$(curl -s x)"\nFOO=1 make build'
         html = render(source, "bash")
         self.assertEqual(
-            re.findall(r'class="nf">([^<]+)', html), ["ls", "cat", "curl", "make"]
+            re.findall(r'class="nf command">([^<]+)', html),
+            ["ls", "cat", "curl", "make"],
         )
 
     def test_constructors_and_methods(self):
@@ -75,6 +78,149 @@ class RendererTests(unittest.TestCase):
             self.assertIn('class="c"', snippet)
             self.assertIn("nf", next(ranges(source, ext)))
 
+    def test_vscode_roles_in_files_fences_and_viewport_ranges(self):
+        cases = [
+            (
+                "py",
+                r'print("apple" not in fruits, len(fruits), 3.14, True, "\n")',
+                {
+                    "print": "nb",
+                    "not": "flow",
+                    "in": "flow",
+                    "fruits": "plain",
+                    "len": "nb",
+                    "3.14": "mi",
+                    "True": "kc",
+                    r"\n": "se",
+                },
+            ),
+            (
+                "cs",
+                'var group = app.MapGroup("/posts").AddEndpointFilter<Filter>();',
+                {
+                    "group": "variable",
+                    "MapGroup": "nf",
+                    "AddEndpointFilter": "function-name",
+                    "Filter": "type-name",
+                    "=": "o",
+                },
+            ),
+            (
+                "cs",
+                'options.AddPolicy("name", ctx => Partition.Get(key: ctx.User ?? "guest"));',
+                {
+                    "ctx": "parameter",
+                    "key": "parameter",
+                    "Partition": "type-name",
+                    "User": "n",
+                    "??": "o",
+                    "=>": "o",
+                },
+            ),
+            (
+                "js",
+                "const square = x => x * 2;",
+                {
+                    "square": "function-name",
+                    "x": "parameter",
+                    "=>": "storage",
+                    "2": "mi",
+                },
+            ),
+            (
+                "ts",
+                "function greet(user: User): string { return user.name; }",
+                {
+                    "greet": "nf",
+                    "user": "parameter",
+                    "User": "type-name",
+                    "string": "type-name",
+                    "return": "flow",
+                },
+            ),
+            (
+                "html",
+                '<div id="a">&amp;</div>',
+                {"div": "nt", "id": "na", '"a"': "html-string", "<": "tag-mark"},
+            ),
+            (
+                "html",
+                (
+                    '<script src="a.js"></script><p>x</p><script>go()</script>'
+                    "<style></style><b>y</b><style>body { color: red }</style>"
+                ),
+                {"p": "nt", "go": "nf", "b": "nt", "color": "attribute"},
+            ),
+            (
+                "html",
+                "<style>p { color: red }</style><script>const x = 1;</script>",
+                {
+                    "p": "css-tag",
+                    "color": "attribute",
+                    "red": "css-value",
+                    "x": "constant",
+                },
+            ),
+            (
+                "css",
+                ".card { width: 10px; color: #fff; }",
+                {
+                    "card": "selector",
+                    "width": "attribute",
+                    "px": "number",
+                    "#fff": "css-value",
+                },
+            ),
+            (
+                "bash",
+                'curl -s "$HOST" | echo ok',
+                {"curl": "command", "-s": "kc", "$HOST": "shell-var", "echo": "nb"},
+            ),
+            (
+                "json",
+                r'{"key":"hi\n","values":[true, null, 2]}',
+                {'"key"': "nt", r"\n": "escape", "true": "kc", "null": "kc", "2": "mi"},
+            ),
+        ]
+        for lang, source, expected in cases:
+            with self.subTest(lang=lang, source=source):
+                html = render(source + "\n", lang)
+                self.assertEqual(text(html), source + "\n")
+                self.assertIn(html, render(f"```{lang}\n{source}\n```", "md"))
+                runs = next(ranges(source, lang))
+                roles = {
+                    source[a:b]: style.split()[-1]
+                    for style, a, b in zip(
+                        runs[::3], runs[1::3], runs[2::3], strict=True
+                    )
+                }
+                for token, role in expected.items():
+                    self.assertEqual(roles.get(token), role, token)
+
+    def test_bracket_depth_across_chunks_ignores_strings_and_comments(self):
+        source = 'print("]", # )\n' + " " * 4200 + "[[0]])"
+        first, last = ranges(source, "py")
+        self.assertIn("p bracket0", first)
+        self.assertEqual(
+            last[::3],
+            [
+                "p bracket1",
+                "p bracket2",
+                "mi",
+                "p bracket2",
+                "p bracket1",
+                "p bracket0",
+            ],
+        )
+        html = render('{"x":[{},[]]}', "json")
+        self.assertEqual(re.findall(r"bracket(\d)", html), list("01222210"))
+
+    def test_method_parameters_do_not_leak_into_the_next_method(self):
+        source = "void Map(App app) { app.Run(); }\nvoid Next() { app.Run(); }"
+        html = render(source, "cs")
+        self.assertEqual(html.count('class="n parameter">app'), 2)
+        self.assertEqual(html.count('class="n">app'), 1)
+
     def test_dense_json_keeps_every_record_with_bounded_markup(self):
         source = '[{"price":20},' + '{"price":30},' * 160000 + '"<last>&"]'
         html = render(source, "json")
@@ -96,9 +242,9 @@ class RendererTests(unittest.TestCase):
     def test_multiline_ranges_and_utf16_offsets(self):
         source = "/* ! " + "x" * 9000 + ' */\nlet x = "😀";'
         first, middle, last = ranges(source, "js")
-        self.assertEqual(first, ["bc-alert", 0, 4096])
-        self.assertEqual(middle, first)
-        self.assertEqual(last[:3], ["bc-alert", 0, 816])
+        self.assertEqual(first, ["c", 0, 3, "bc-alert", 3, 4096])
+        self.assertEqual(middle, ["bc-alert", 0, 4096])
+        self.assertEqual(last[:6], ["bc-alert", 0, 814, "c", 814, 816])
         self.assertEqual(last[-6:], ["s", 825, 829, "p", 829, 830])
         source = '{"' + "k" * 6000 + '":42}'
         first, last = ranges(source, "json")
@@ -195,7 +341,9 @@ class RendererTests(unittest.TestCase):
                 source = f'"{mark} ! string"\n{mark} TODOish: no\n{mark} ! yes'
                 html = render(source, lang)
                 self.assertEqual(html.count("bc-"), 1)
-                self.assertIn('class="bc-alert"', html)
+                self.assertIn(
+                    f'class="c">{mark} </span><span class="bc-alert">! yes', html
+                )
                 self.assertEqual(text(html), source)
 
     def test_fenced_tags_and_aliases(self):
@@ -205,6 +353,8 @@ class RendererTests(unittest.TestCase):
             "md",
         )
         self.assertIn('<pre data-lang="ts"><code>', html)
+        self.assertEqual(html.count('<span class="c">// </span>'), 8)
+        self.assertIn('<span class="bc-strike">// old', html)
         self.assertEqual(
             re.findall(r'class="bc-(\w+)"', html),
             [

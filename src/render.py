@@ -14,9 +14,10 @@ from typing import ClassVar
 
 from pygments.lexer import bygroups, inherit
 from pygments.lexers import get_all_lexers, get_lexer_by_name
+from pygments.lexers.html import HtmlLexer
 from pygments.lexers.shell import BashLexer, BashSessionLexer, TcshLexer
 from pygments.lexers.textfmts import HttpLexer
-from pygments.token import STANDARD_TYPES, Comment, Name, Text, Whitespace
+from pygments.token import STANDARD_TYPES, Comment, Name, Other, Text, Whitespace
 
 ALIASES = {
     "htm": "html",
@@ -189,16 +190,30 @@ class SnippetHttpLexer(HttpLexer):
     }
 
 
+class SourceHtmlLexer(HtmlLexer):
+    # Route embedded code through the same language rules as standalone files.
+    tokens: ClassVar = {
+        "script-content": [
+            (r"(?!<\s*/\s*script\s*>).+?(?=<\s*/\s*script\s*>)", Other.Script),
+            inherit,
+        ],
+        "style-content": [
+            (r"(?!<\s*/\s*style\s*>).+?(?=<\s*/\s*style\s*>)", Other.Style),
+            inherit,
+        ],
+    }
+
+
 @lru_cache(maxsize=32)
 def lexer_for(key):
+    if key == "html":
+        return SourceHtmlLexer()
     return SnippetHttpLexer() if key == "http" else get_lexer_by_name(key)
 
 
-def tokens_for(source, key):
+def base_tokens(source, key, lexer, shell):
     # Some lexers need a final newline to recognize the last line comment.
     text = source if source.endswith("\n") else source + "\n"
-    lexer = lexer_for(key)
-    shell = isinstance(lexer, (BashLexer, BashSessionLexer, TcshLexer))
     calls = key in {"cs", "py", "js", "jsx", "ts", "tsx"}
     command = True
     assignment = constructor = False
@@ -206,6 +221,9 @@ def tokens_for(source, key):
         if offset + len(value) > len(source):
             value = value[:-1]
         if not value:
+            continue
+        if key == "html" and kind in (Other.Script, Other.Style):
+            yield offset, "js" if kind is Other.Script else "css", value
             continue
         css = None if kind is Whitespace else STANDARD_TYPES.get(kind)
         # These lexers often return ordinary names for calls, including obj.method().
@@ -239,8 +257,307 @@ def tokens_for(source, key):
         if kind in Comment and (match := TAG.match(value)):
             tag = TAGS.get(match[1].lower())
             if tag:
-                css = "bc-" + tag
+                # Better Comments Next leaves the comment delimiters in the theme color.
+                start = match.start(1)
+                end = len(value)
+                if value.startswith("/*") and value.endswith("*/"):
+                    end -= 2
+                elif value.startswith("<!--") and value.endswith("-->"):
+                    end -= 3
+                yield offset, "c", value[:start]
+                yield offset + start, "bc-" + tag, value[start:end]
+                if end < len(value):
+                    yield offset + end, "c", value[end:]
+                continue
+        if key == "py" and css in ("sa", "si"):
+            css = "s storage"
+        elif key == "css" and css == "cp" and value == "!important":
+            css = "c storage"
+        elif key == "html" and css == "cp" and (doctype := DOCTYPE.fullmatch(value)):
+            for i, role in enumerate(
+                ("tag-mark", "html-tag", "attribute", "tag-mark"), 1
+            ):
+                yield offset + doctype.start(i), "c " + role, doctype[i]
+            continue
+        elif key in ("js", "ts") and css == "si":
+            css = "s literal"
         yield offset, STYLES.get(css, css), value
+
+
+# Keep the original class for Omarchy. The optional second class is a more
+# specific VS Code scope, shared by ordinary spans and viewport highlights.
+FLOW = {"if", "else", "for", "while", "break", "continue", "return", "yield"}
+FLOW |= {"try", "finally", "case", "await"}
+C_FLOW = FLOW | {"do", "switch", "default", "catch", "throw"}
+CONTROL = {
+    "py": FLOW
+    | {"elif", "except", "raise", "assert", "with", "as", "pass", "match"}
+    | {"in", "not", "and", "or", "is"},
+    "cs": C_FLOW | {"foreach", "in", "using"},
+    "js": C_FLOW | {"import", "export", "from", "as"},
+}
+PY_TYPES = {"bool", "bytearray", "bytes", "complex", "dict", "float", "frozenset"}
+PY_TYPES |= {
+    "int",
+    "list",
+    "memoryview",
+    "object",
+    "set",
+    "slice",
+    "str",
+    "tuple",
+    "type",
+}
+CS_CONTEXTUAL = {"group", "select", "where", "from", "by", "value"}
+JS_MODIFIERS = {"async", "new", "extends", "private", "public", "static", "implements"}
+CS_TYPE_PREFIX = {
+    "new",
+    "<",
+    "class",
+    "interface",
+    ":",
+    "this",
+    "static",
+    "public",
+    "private",
+}
+DOCTYPE = re.compile(r"(<!)(doctype)(\s+[^>]+)(>)", re.IGNORECASE)
+TYPE_DECLARATION = re.compile(r"\s+\w")
+GENERIC = re.compile(r"<[\w.][\w.,?\[\] \t<>]*>")
+ARROW = re.compile(r"\s*(?:async\s+)?(?:\w+|\([^()]*\))\s*=>")
+ARROW_ASSIGNMENT = re.compile(r"\s*=" + ARROW.pattern)
+ARROW_PARAMETER = re.compile(r"\s*=>")
+ESCAPE = re.compile(r"\\(?:u[\da-fA-F]{4}|x[\da-fA-F]{2}|.)")
+PAIRS = {"(": ")", "[": "]", "{": "}", "<": ">"}
+
+
+def css_role(css, value, previous, previous_css):
+    if css == "nt":
+        if previous == "(":
+            return "attribute"
+        return "number" if value[0].isdigit() else "css-tag"
+    if css in ("nc", "nn", "nd") or value in (".", "#", "::"):
+        return "selector"
+    if value == ":" and css == "o":
+        return "plain"
+    if value == ":" and previous_css in ("nt", "nc", "nn"):
+        return "selector"
+    if (css == "k" and previous == "@") or value == "@":
+        return "flow"
+    if css in ("k", "n"):
+        return "attribute"
+    if css == "kc" or (css == "mi" and value.startswith("#")):
+        return "css-value"
+    if css == "kt":
+        return "number"
+    if css == "nf":
+        return "builtin"
+    if value == ",":
+        return "plain"
+
+
+def bracket_style(stack, char, css):
+    if char in PAIRS:
+        stack.append(PAIRS[char])
+        depth = len(stack) - 1
+    elif stack and char == stack[-1]:
+        stack.pop()
+        depth = len(stack)
+    else:
+        return css
+    return f"{css} bracket{depth % 3}"
+
+
+def escaped_string(offset, value):
+    start = 0
+    for match in ESCAPE.finditer(value):
+        if start < match.start():
+            yield offset + start, "s", value[start : match.start()]
+        yield offset + match.start(), "s escape", match[0]
+        start = match.end()
+    if start < len(value):
+        yield offset + start, "s", value[start:]
+
+
+def shell_role(css, value, previous, source, end):
+    if (css == "kc" and previous == "[") or value == "|":
+        return "operator"
+    if value in ("&&", "||"):
+        return "plain"
+    if css == "nf" and not CALL.match(source, end):
+        return "command"
+    if css == "nb" and value in ("local", "export", "declare", "readonly"):
+        return "literal"
+    if css == "" and previous != "for":
+        return "argument"
+
+
+def tokens_for(source, key):
+    lexer = lexer_for(key)
+    shell = isinstance(lexer, (BashLexer, BashSessionLexer, TcshLexer))
+    stream = base_tokens(source, key, lexer, shell)
+    js = key in {"js", "ts", "jsx", "tsx"}
+    if not (js or shell or key in {"py", "cs", "css", "html", "json"}):
+        yield from stream
+        return
+    control = CONTROL.get("js" if js else key, ())
+    previous = previous_css = ""
+    brackets = []
+    generic_end = 0
+    interface_depth = None
+    # shortcut: infer bindings within a snippet, use a language server for project-wide resolution.
+    parameters = {}
+    signature = None
+    declaration = False
+    for offset, css, value in stream:
+        if key == "html" and css in ("js", "css"):
+            for pos, style, part in tokens_for(value, css):
+                yield offset + pos, style, part
+            continue
+        if not value.strip() or css == "c" or (css and css.startswith("bc-")):
+            yield offset, css, value
+            continue
+        end = offset + len(value)
+        if (
+            css == "s"
+            and (js or key in ("cs", "json"))
+            and "\\" in value
+            and not value.startswith('@"')
+        ):
+            yield from escaped_string(offset, value)
+            previous, previous_css = value, css
+            continue
+        # Pygments can group JSON separators or nested generic closers together.
+        if (key == "json" and css == "p") or (
+            offset < generic_end and value in ("<", ">", ">>")
+        ):
+            for i, char in enumerate(value):
+                yield offset + i, bracket_style(brackets, char, css), char
+            previous, previous_css = value, css
+            continue
+        if parameters and css == "p" and value in (";", "}", ")"):
+            # A method body ends at }, an expression lambda at ; or the enclosing ).
+            limit = len(brackets) - (value == "}")
+            parameters = {k: v for k, v in parameters.items() if v < limit}
+        if (
+            css in ("p", "o")
+            and value in ("(", ")", "[", "]", "{", "}")
+            and key != "html"
+        ):
+            if value == "(" and (declaration or (js and ARROW.match(source, offset))):
+                signature = len(brackets) + 1
+            if value == "}" and interface_depth == len(brackets):
+                interface_depth = None
+            if value == ")" and signature == len(brackets):
+                signature = None
+            yield offset, bracket_style(brackets, value, css), value
+            previous, previous_css = value, css
+            declaration = False
+            continue
+
+        role = None
+        declaration = False
+        if css == "k" and (value in control or shell and value.isalpha()):
+            role = "flow"
+        elif key == "py":
+            declaration = previous == "def"
+            if css == "nb" and value in PY_TYPES:
+                role = "type-name"
+            elif css == "nb" and value in ("self", "cls"):
+                role = "constant"
+            elif (css in ("n", "nn") and not signature) or (
+                css == "o" and value == "."
+            ):
+                role = "plain"
+        elif key == "cs" or js:
+            if js and previous == "interface":
+                interface_depth = len(brackets) + 1
+            if css == "k" and value in ("true", "false", "null"):
+                role = "literal"
+            elif key == "cs" and css == "k" and value in CS_CONTEXTUAL:
+                role = "variable"
+            elif js and css == "k" and value in JS_MODIFIERS:
+                role = "literal"
+            elif js and css == "p" and value == "=>":
+                role = "storage"
+            elif js and css == "k" and value == "this":
+                role = "constant"
+            elif css == "nf":
+                declaration = (
+                    previous == "function"
+                    or previous_css in ("kt", "nc")
+                    or previous == "void"
+                    or previous[:1].isupper()
+                )
+            elif css in ("n", "nb", "kt"):
+                if key in ("cs", "ts", "tsx") and (
+                    generic := GENERIC.match(source, end, end + 256)
+                ):
+                    generic_end = generic.end()
+                    role = (
+                        "function-name"
+                        if CALL.match(source, generic_end) and previous != "new"
+                        else "type-name"
+                    )
+                elif css == "kt":
+                    role = "type-name" if js else None
+                elif ARROW_PARAMETER.match(source, end):
+                    role = "parameter"
+                    parameters[value] = len(brackets)
+                elif signature == len(brackets) and (
+                    js
+                    and previous in ("(", ",")
+                    or key == "cs"
+                    and previous not in ("(", ",", "this", "ref", "out", "in", "=")
+                ):
+                    role = "parameter"
+                    parameters[value] = len(brackets) - 1
+                elif (previous not in (".", "?.") and value in parameters) or (
+                    key == "cs"
+                    and previous in ("(", ",")
+                    and source.startswith(":", end)
+                ):
+                    role = "parameter"
+                elif (
+                    js
+                    and previous in ("const", "var", "let")
+                    and ARROW_ASSIGNMENT.match(source, end)
+                ):
+                    role = "function-name"
+                elif js and previous == "const":
+                    role = "constant"
+                elif js and previous in ("{", ",", ";") and source.startswith(":", end):
+                    role = (
+                        "parameter"
+                        if interface_depth == len(brackets)
+                        else "object-key"
+                    )
+                elif (
+                    value[0].isupper()
+                    and previous not in (".", "?.")
+                    and (
+                        js
+                        or previous in CS_TYPE_PREFIX
+                        or source.startswith(".", end)
+                        or TYPE_DECLARATION.match(source, end)
+                    )
+                ):
+                    role = "type-name"
+        elif key == "html":
+            if css == "p" and value in ("<", "/", ">"):
+                role = "tag-mark"
+            elif css == "s":
+                role = "html-string"
+            elif css == "o" and value == "=":
+                role = "plain"
+            elif css == "ni":
+                role = "storage"
+        elif key == "css":
+            role = css_role(css, value, previous, previous_css)
+        elif shell:
+            role = shell_role(css, value, previous, source, end)
+        previous, previous_css = value, css
+        yield offset, f"{css or 'text'} {role}" if role else css, value
 
 
 def highlight(source, key):
