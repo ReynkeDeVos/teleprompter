@@ -97,10 +97,16 @@ class RendererTests(unittest.TestCase):
             (
                 "py",
                 (
-                    "class Point: pass\ndef first(points: list[Point]) -> Point:\n"
+                    "class A: pass\nclass Point(A): pass\ndef first(points: list[Point]) -> Point:\n"
                     "    return sorted(points, key=lambda p: p.x)[0]"
                 ),
-                {"Point": "type-name", "key": "parameter", "p": "parameter", "x": "n"},
+                {
+                    "A": "type-name",
+                    "Point": "type-name",
+                    "key": "parameter",
+                    "p": "parameter",
+                    "x": "n",
+                },
             ),
             (
                 "py",
@@ -165,6 +171,11 @@ class RendererTests(unittest.TestCase):
             ),
             (
                 "cs",
+                "public IActionResult Post([FromBody] TodoItem item) => Ok(item);",
+                {"FromBody": "type-name", "TodoItem": "type-name", "item": "parameter"},
+            ),
+            (
+                "cs",
                 "using (var file = Open()) { if (file != null) return false; }",
                 {"using": "flow", "if": "flow", "null": "k", "false": "k"},
             ),
@@ -193,8 +204,12 @@ class RendererTests(unittest.TestCase):
             ),
             (
                 "js",
-                'document.title = window.localStorage.getItem("name");',
-                {"document": "constant", "window": "constant", "getItem": "nf"},
+                'const title = document.querySelector("h1"); title.textContent = window.name;',
+                {
+                    "document": "constant",
+                    "window": "constant",
+                    "textContent": "constant",
+                },
             ),
             (
                 "js",

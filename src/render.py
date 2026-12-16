@@ -547,12 +547,12 @@ def python_tokens(source, stream):
                 and module
             ):
                 role = "type-name"
+            elif previous != "." and value in names:
+                role = names[value]
             elif value.isupper() or (
                 previous == "." and module and value in PY_IMPORT_ROLES["math"]
             ):
                 role = "constant"
-            elif previous != ".":
-                role = names.get(value)
         yield offset, f"{css} {role}" if role else css, value
         if value != ".":
             module = role == "type-name"
@@ -629,9 +629,13 @@ def tokens_for(source, key):
                 yield offset + part.start(), style, part[0]
             previous, previous_css = value, css
             continue
-        if key == "cs" and css == "na" and value == "[":
+        if (
+            key == "cs"
+            and value == "["
+            and (css == "na" or (signature == len(brackets) and previous in ("(", ",")))
+        ):
+            # A parameter's type still starts after '(' or ',' past its attributes.
             yield from csharp_attribute(offset, stream, brackets)
-            previous, previous_css = "]", css
             continue
         if (
             css == "s"
