@@ -2,7 +2,6 @@
 Type=Application
 Name=Teleprompter
 Comment=Read Markdown lectures and code examples
-Comment[de]=Markdown-Vorlesungen und Codebeispiele lesen
 Exec=teleprompter %F
 Icon=teleprompter
 Terminal=false

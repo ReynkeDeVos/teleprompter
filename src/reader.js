@@ -32,6 +32,7 @@ function restorePosition() {
 function addCopyButton(code) {
     const button = document.createElement("button")
     button.className = "copy"
+    button.ariaLabel = "Copy code"
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h13v13H8zM16 5V3H3v13h2"/><path d="M4 12l5 5L20 6"/></svg>'
     button.onclick = async () => {
         await navigator.clipboard.writeText(code.textContent)
@@ -69,7 +70,7 @@ function stylePage(path, style) {
     applyStyle(...style)
     restorePosition()
 }
-function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset, copyLabel) {
+function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset) {
     const root = document.documentElement
     // A previous theme may have supplied additional syntax colors.
     root.style.cssText = ""
@@ -81,7 +82,6 @@ function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset, c
     root.style.setProperty("--top-inset", topInset + "px")
     document.body.style.fontFamily = textFont ? JSON.stringify(textFont) + ", system-ui, sans-serif" : ""
     root.style.setProperty("--code-font", codeFont ? JSON.stringify(codeFont) : "")
-    for (const button of document.querySelectorAll(".copy")) button.ariaLabel = copyLabel
 }
 
 // Inline chunks preserve wrapping and cross-boundary Find matches, even in minified files.

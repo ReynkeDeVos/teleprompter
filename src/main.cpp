@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
+#include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -15,13 +16,13 @@
 
 #include "backend.h"
 #include "theme.h"
-#include "translator.h"
 
 int main(int argc, char *argv[]) {
     if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" && qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
         qputenv("QT_QUICK_BACKEND", "software");
         qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
     }
+    QLocale::setDefault(QLocale::English);
     QtWebEngineQuick::initialize();
     QGuiApplication app(argc, argv);
     // Wayland captures and resizes can lose Chromium's GPU raster context and leave the page blank.
@@ -38,11 +39,6 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon::fromTheme("teleprompter", QIcon(":/teleprompter.svg")));
 
     QQuickStyle::setStyle("Material");
-
-    // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes.
-    Translator translator;
-    app.installTranslator(&translator);
 
     Theme theme;
     Backend backend;
@@ -64,8 +60,6 @@ int main(int argc, char *argv[]) {
 
     QQuickWebEngineProfile::defaultProfile()->setUrlRequestInterceptor(&backend);
     QQmlApplicationEngine engine;
-    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
-    engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.load(QUrl("qrc:/Main.qml"));

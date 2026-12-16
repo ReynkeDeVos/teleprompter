@@ -38,14 +38,14 @@ Popup {
             id: tabs
             Layout.fillWidth: true
             onCurrentIndexChanged: if (picker.opened) picker.resetList()
-            TabButton { text: qsTr("Text") }
-            TabButton { text: qsTr("Code"); objectName: "codeTab" }
+            TabButton { text: "Text" }
+            TabButton { text: "Code"; objectName: "codeTab" }
         }
         TextField {
             id: search
             objectName: "fontSearch"
             Layout.fillWidth: true
-            placeholderText: qsTr("Search fonts")
+            placeholderText: "Search fonts"
             Accessible.name: placeholderText
             selectByMouse: true
             onTextChanged: {
@@ -71,7 +71,7 @@ Popup {
                 objectName: "fontRow" + index
                 width: list.width
                 height: 36
-                text: modelData || qsTr("Default")
+                text: modelData || "Default"
                 highlighted: ListView.isCurrentItem || modelData === picker.saved
                 hoverEnabled: true
                 HoverHandler {
@@ -98,7 +98,7 @@ Popup {
                     }
                 }
             }
-            Label { anchors.centerIn: parent; visible: !list.count; text: qsTr("No matching fonts") }
+            Label { anchors.centerIn: parent; visible: !list.count; text: "No matching fonts" }
         }
     }
 }

@@ -2,8 +2,6 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="teleprompter.svg">../share/teleprompter.svg</file>
-        <file alias="i18n/en.json">i18n/en.json</file>
-        <file>i18n/de.json</file>
         <file>render.py</file>
         <file>reader.html</file>
         <file>reader.js</file>

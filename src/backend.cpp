@@ -240,13 +240,13 @@ void Backend::load() {
     QFile file(m_path);
     constexpr int limit = 2 * 1024 * 1024;
     if (!QFileInfo(file).isFile() || !file.open(QIODevice::ReadOnly)) {
-        m_error = tr("Cannot read this file. Check its location and permissions.");
+        m_error = "Cannot read this file. Check its location and permissions.";
     } else if (file.size() > limit) {
-        m_error = tr("Choose a text file up to 2 MiB.");
+        m_error = "Choose a text file up to 2 MiB.";
     }
     const auto bytes = m_error.isEmpty() ? file.read(limit + 1) : QByteArray();
     if (bytes.contains('\0') || bytes.size() > limit || file.error() == QFile::ReadError)
-        m_error = tr("Choose a text file up to 2 MiB.");
+        m_error = "Choose a text file up to 2 MiB.";
     if (!m_error.isEmpty() || bytes.isEmpty()) {
         m_html.clear();
         emit contentChanged();
@@ -299,7 +299,7 @@ void Backend::startRenderer() {
         m_renderer = nullptr;
         if (!m_busy) return; // A readable preview survives a failed background task.
         m_busy = false;
-        m_error = tr("Preview failed. Check Python, markdown-it-py and Pygments.");
+        m_error = "Preview failed. Check Python, markdown-it-py and Pygments.";
         emit contentChanged();
     };
     connect(job, &QProcess::finished, this, failed);
@@ -349,7 +349,7 @@ void Backend::pick(bool directory) {
     const auto path = "/org/freedesktop/portal/desktop/request/" + bus.baseService().mid(1).replace('.', '_') + "/" + token;
     QVariantMap options{{"handle_token", token}, {"directory", directory}, {"multiple", !directory},
                         {"current_folder", QFile::encodeName(folder()) + '\0'}};
-    request << QString() << (directory ? tr("Open folder") : tr("Open file")) << options;
+    request << QString() << QString(directory ? "Open folder" : "Open file") << options;
     if (!bus.connect("org.freedesktop.portal.Desktop", path, "org.freedesktop.portal.Request", "Response",
                 this, SLOT(picked(uint,QVariantMap,QDBusMessage)))) {
         emit pickerFailed();

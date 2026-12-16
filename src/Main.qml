@@ -229,8 +229,8 @@ ApplicationWindow {
                 id: query
                 objectName: "findQuery"
                 Layout.fillWidth: true
-                placeholderText: qsTr("Find")
-                Accessible.name: qsTr("Find in document")
+                placeholderText: "Find"
+                Accessible.name: "Find in document"
                 selectByMouse: true
                 onTextEdited: findBar.step(false)
                 Keys.onPressed: event => {
@@ -245,10 +245,10 @@ ApplicationWindow {
                 objectName: "findCounter"
                 color: win.soft
                 visible: query.text.length > 0
-                text: findBar.matches ? findBar.current + " / " + findBar.matches : qsTr("No matches")
+                text: findBar.matches ? findBar.current + " / " + findBar.matches : "No matches"
             }
-            Tool { enabled: findBar.matches > 0; hint: qsTr("Previous match"); path: "M5 15l7-7 7 7"; onClicked: findBar.step(true) }
-            Tool { enabled: findBar.matches > 0; hint: qsTr("Next match"); path: "M5 9l7 7 7-7"; onClicked: findBar.step(false) }
+            Tool { enabled: findBar.matches > 0; hint: "Previous match"; path: "M5 15l7-7 7 7"; onClicked: findBar.step(true) }
+            Tool { enabled: findBar.matches > 0; hint: "Next match"; path: "M5 9l7 7 7-7"; onClicked: findBar.step(false) }
         }
     }
 
@@ -339,18 +339,18 @@ ApplicationWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
             spacing: 2
             Tool {
-                hint: (panel.visible ? qsTr("Hide file tree") : qsTr("Show file tree")) + "  Ctrl+B"
+                hint: (panel.visible ? "Hide file tree" : "Show file tree") + "  Ctrl+B"
                 path: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16"
                 selected: panel.visible
                 onClicked: win.toggleTree()
             }
             Tool {
-                hint: qsTr("Open folder") + "  Ctrl+Shift+O"
+                hint: "Open folder  Ctrl+Shift+O"
                 path: "M3 17V6q0-2 2-2h5l2 3h7q2 0 2 2v1M3 18l3-7h16l-3 9H5q-2 0-2-2Z"
                 onClicked: backend.pick(true)
             }
             Tool {
-                hint: qsTr("Open file") + "  Ctrl+O"
+                hint: "Open file  Ctrl+O"
                 path: "M6 3h8l5 5v13H6ZM14 3v6h5M9 13h7M9 17h5"
                 onClicked: backend.pick(false)
             }
@@ -360,23 +360,23 @@ ApplicationWindow {
             }
             Tool {
                 visible: chapterList.count > 0
-                hint: qsTr("Toggle chapters") + "  Ctrl+Shift+B"
+                hint: "Toggle chapters  Ctrl+Shift+B"
                 path: "M3 5h18v14H3ZM15 5v14M6 9h6M6 12h4M6 15h5"
                 selected: chapterPanel.visible
                 onClicked: win.toggleChapters()
             }
             Tool {
                 visible: backend.isHtml
-                hint: (backend.sourceMode ? qsTr("Show page") : qsTr("Show source")) + "  Ctrl+Shift+V"
+                hint: (backend.sourceMode ? "Show page" : "Show source") + "  Ctrl+Shift+V"
                 path: "M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16"
                 selected: backend.sourceMode
                 onClicked: backend.sourceMode = !backend.sourceMode
             }
-            Tool { enabled: !!win.filename && backend.zoom > 60; hint: qsTr("Zoom out") + "  Ctrl+-"; path: "M5 12h14"; onClicked: win.zoom(-10) }
+            Tool { enabled: !!win.filename && backend.zoom > 60; hint: "Zoom out  Ctrl+-"; path: "M5 12h14"; onClicked: win.zoom(-10) }
             Tool {
                 objectName: "zoomValue"
                 enabled: !!win.filename
-                hint: qsTr("Reset zoom") + "  Ctrl+0"
+                hint: "Reset zoom  Ctrl+0"
                 text: backend.zoom + "%"
                 onClicked: backend.zoom = 100
                 WheelHandler {
@@ -386,16 +386,16 @@ ApplicationWindow {
                     }
                 }
             }
-            Tool { enabled: !!win.filename && backend.zoom < 300; hint: qsTr("Zoom in") + "  Ctrl++"; path: "M5 12h14M12 5v14"; onClicked: win.zoom(10) }
+            Tool { enabled: !!win.filename && backend.zoom < 300; hint: "Zoom in  Ctrl++"; path: "M5 12h14M12 5v14"; onClicked: win.zoom(10) }
             Rectangle { Layout.preferredHeight: 18; Layout.preferredWidth: 1; Layout.margins: 5; color: win.line }
             Tool {
                 objectName: "settingsButton"
-                hint: qsTr("Reading settings")
+                hint: "Reading settings"
                 path: "M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0"
                 onClicked: options.open()
             }
             Tool {
-                hint: qsTr("Full screen") + "  F11"
+                hint: "Full screen  F11"
                 path: "M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"
                 onClicked: win.fullscreen()
             }
@@ -485,7 +485,7 @@ ApplicationWindow {
                     objectName: "closeTab" + tab.index
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     width: 24; height: 24
-                    Accessible.name: qsTr("Close %1").arg(tab.modelData.split("/").pop())
+                    Accessible.name: "Close " + tab.modelData.split("/").pop()
                     onClicked: backend.closeTab(tab.index)
                     background: Rectangle { radius: 4; color: closeButton.hovered || closeButton.visualFocus ? win.hover : "transparent" }
                     contentItem: SymbolIcon { path: "M8 8l8 8M16 8l-8 8"; tint: closeButton.hovered ? win.fg : win.soft }
@@ -496,7 +496,7 @@ ApplicationWindow {
             visible: strip.visible && strip.overflow
             enabled: !strip.atXBeginning
             x: strip.x - width; y: strip.y; width: 26
-            hint: qsTr("Scroll tabs left")
+            hint: "Scroll tabs left"
             path: "M15 6l-6 6 6 6"
             onClicked: strip.scrollBy(-strip.minTabWidth)
         }
@@ -504,7 +504,7 @@ ApplicationWindow {
             visible: strip.visible && strip.overflow
             enabled: !strip.atXEnd
             x: strip.x + strip.width; y: strip.y; width: 26
-            hint: qsTr("Scroll tabs right")
+            hint: "Scroll tabs right"
             path: "M9 6l6 6-6 6"
             onClicked: strip.scrollBy(strip.minTabWidth)
         }
@@ -658,13 +658,13 @@ ApplicationWindow {
         Rectangle { height: parent.height; width: 1; color: win.line }
         Label {
             id: chapterTitle
-            text: qsTr("Chapters")
+            text: "Chapters"
             font.pixelSize: 14; font.weight: Font.DemiBold
             anchors { left: parent.left; leftMargin: 19; top: parent.top; topMargin: header.overlayHeight + 16 }
         }
         Tool {
             anchors { right: parent.right; rightMargin: 9; verticalCenter: chapterTitle.verticalCenter }
-            hint: qsTr("Close")
+            hint: "Close"
             path: "M6 6l12 12M6 18L18 6"
             onClicked: backend.chaptersOpen = false
         }
@@ -757,7 +757,7 @@ ApplicationWindow {
                 for (const key of Object.keys(win.ink)) palette[key] = String(win.ink[key])
                 return [palette, win.light, win.vscode, 14 * backend.zoom / 100,
                     fonts.code ? prefs.textFont : fonts.preview, fonts.code ? fonts.preview : prefs.codeFont,
-                    header.overlayHeight, qsTr("Copy code")]
+                    header.overlayHeight]
             }
             property int revision: 0
             property bool lazy: false
@@ -939,10 +939,10 @@ ApplicationWindow {
             visible: (!page.visible && !preview.active) || (backend.busy && !backend.html)
             Label {
                 Layout.fillWidth: true
-                text: backend.error || (backend.busy ? qsTr("Preparing preview…")
-                    : backend.path ? qsTr("This file is empty.")
-                    : panel.visible ? qsTr("Choose a file in the file tree or drop it here.")
-                                    : qsTr("Drop a file or folder here."))
+                text: backend.error || (backend.busy ? "Preparing preview…"
+                    : backend.path ? "This file is empty."
+                    : panel.visible ? "Choose a file in the file tree or drop it here."
+                                    : "Drop a file or folder here.")
                 color: win.fg
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
@@ -950,7 +950,7 @@ ApplicationWindow {
             Button {
                 Layout.alignment: Qt.AlignHCenter
                 visible: !backend.busy
-                text: qsTr("Open file")
+                text: "Open file"
                 flat: true
                 highlighted: true
                 onClicked: backend.pick(false)
@@ -999,9 +999,9 @@ ApplicationWindow {
         background: PopupBackground {}
         onAboutToShow: theme.reload()
         delegate: Setting { objectName: "themeMenu" }
-        Setting { objectName: "fontsButton"; text: qsTr("Fonts…"); onTriggered: fonts.open() }
+        Setting { objectName: "fontsButton"; text: "Fonts…"; onTriggered: fonts.open() }
         Setting {
-            text: qsTr("Auto-hide toolbar")
+            text: "Auto-hide toolbar"
             key: "Z"
             checkable: true
             checked: prefs.autoHide
@@ -1009,12 +1009,12 @@ ApplicationWindow {
         }
         Setting {
             objectName: "formatButton"
-            text: qsTr("Format preview")
+            text: "Format preview"
             checkable: true
             checked: prefs.formatPreview
             onTriggered: { prefs.formatPreview = !prefs.formatPreview; backend.formatted = prefs.formatPreview }
         }
-        Setting { text: qsTr("Keyboard shortcuts"); key: "F1"; onTriggered: help.open() }
+        Setting { text: "Keyboard shortcuts"; key: "F1"; onTriggered: help.open() }
         MenuSeparator {}
         Repeater {
             model: ["Omarchy · Auto", "VS Code · Dark 2026", "VS Code · Light 2026"]
@@ -1027,7 +1027,7 @@ ApplicationWindow {
             }
         }
         Menu {
-            title: win.pinnedTheme ? "Omarchy · " + win.themeName(win.pinnedTheme) : qsTr("Omarchy themes")
+            title: win.pinnedTheme ? "Omarchy · " + win.themeName(win.pinnedTheme) : "Omarchy themes"
             enabled: theme.installed.length > 0
             width: Math.min(260, win.width - 20)
             height: Math.min(implicitHeight, win.height - 20)
@@ -1068,7 +1068,7 @@ ApplicationWindow {
         width: Math.min(560, win.width - 20)
         padding: 18
         topPadding: 8
-        title: qsTr("Keyboard shortcuts")
+        title: "Keyboard shortcuts"
         background: PopupBackground {}
         header: Label {
             text: help.title
@@ -1079,7 +1079,7 @@ ApplicationWindow {
             Tool {
                 anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter; verticalCenterOffset: 6 }
                 path: "M6 6l12 12M18 6L6 18"
-                hint: qsTr("Close") + "  Esc"
+                hint: "Close  Esc"
                 onClicked: help.close()
             }
         }
@@ -1095,20 +1095,20 @@ ApplicationWindow {
                 spacing: 18
                 Repeater {
                     model: [
-                        [[qsTr("Open file"), "Ctrl+O"], [qsTr("Open folder"), "Ctrl+Shift+O"],
-                         [qsTr("Toggle file tree"), "Ctrl+B"], [qsTr("Switch focus"), "F6"],
-                         [qsTr("Toggle chapters"), "Ctrl+Shift+B"], [qsTr("Copy selection"), "Ctrl+C · ⌘C"],
-                         [qsTr("Focus file tree"), "Ctrl+H · Ctrl+Shift+E"], [qsTr("Focus document"), "Ctrl+L"],
-                         [qsTr("Navigate tree"), "← ↓ ↑ → · h j k l"]],
-                        [[qsTr("Select tab"), "Alt+1 … 9"], [qsTr("Next tab"), "Ctrl+Tab · Ctrl+PgDn · L · ]b"],
-                         [qsTr("Previous tab"), "Ctrl+Shift+Tab · Ctrl+PgUp · H · [b"], [qsTr("Close tab"), "Ctrl+W"]],
-                        [[qsTr("Scroll"), "↓ / ↑ · j / k"], [qsTr("Half page"), "Ctrl+D / Ctrl+U"],
-                         [qsTr("Next page"), "Space · PgDn · →"], [qsTr("Previous page"), "Shift+Space · PgUp · ←"],
-                         [qsTr("Start / end"), "Home / End · gg / G"], [qsTr("Find in document"), "Ctrl+F · /"],
-                         [qsTr("Next match"), "F3 · n"], [qsTr("Previous match"), "Shift+F3 · N"]],
-                        [[qsTr("Zoom in / out"), "Ctrl++ / Ctrl+−"], [qsTr("Reset zoom"), "Ctrl+0"],
-                         [qsTr("Auto-hide toolbar"), "Z"], [qsTr("Full screen"), "F11 / Esc"],
-                         [qsTr("HTML page / source"), "Ctrl+Shift+V"], [qsTr("Reload"), "Ctrl+R"], [qsTr("Quit"), "Q · Ctrl+Q"]]
+                        [["Open file", "Ctrl+O"], ["Open folder", "Ctrl+Shift+O"],
+                         ["Toggle file tree", "Ctrl+B"], ["Switch focus", "F6"],
+                         ["Toggle chapters", "Ctrl+Shift+B"], ["Copy selection", "Ctrl+C · ⌘C"],
+                         ["Focus file tree", "Ctrl+H · Ctrl+Shift+E"], ["Focus document", "Ctrl+L"],
+                         ["Navigate tree", "← ↓ ↑ → · h j k l"]],
+                        [["Select tab", "Alt+1 … 9"], ["Next tab", "Ctrl+Tab · Ctrl+PgDn · L · ]b"],
+                         ["Previous tab", "Ctrl+Shift+Tab · Ctrl+PgUp · H · [b"], ["Close tab", "Ctrl+W"]],
+                        [["Scroll", "↓ / ↑ · j / k"], ["Half page", "Ctrl+D / Ctrl+U"],
+                         ["Next page", "Space · PgDn · →"], ["Previous page", "Shift+Space · PgUp · ←"],
+                         ["Start / end", "Home / End · gg / G"], ["Find in document", "Ctrl+F · /"],
+                         ["Next match", "F3 · n"], ["Previous match", "Shift+F3 · N"]],
+                        [["Zoom in / out", "Ctrl++ / Ctrl+−"], ["Reset zoom", "Ctrl+0"],
+                         ["Auto-hide toolbar", "Z"], ["Full screen", "F11 / Esc"],
+                         ["HTML page / source", "Ctrl+Shift+V"], ["Reload", "Ctrl+R"], ["Quit", "Q · Ctrl+Q"]]
                     ]
                     Column {
                         required property var modelData
@@ -1143,7 +1143,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: Math.min(380, win.width - 24)
         background: PopupBackground {}
-        contentItem: Label { text: qsTr("Couldn’t open the selection. Drag a local file or folder into the window."); wrapMode: Text.Wrap }
+        contentItem: Label { text: "Couldn’t open the selection. Drag a local file or folder into the window."; wrapMode: Text.Wrap }
         standardButtons: Dialog.Ok
     }
 }

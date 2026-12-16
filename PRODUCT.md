@@ -44,4 +44,4 @@ Qt Quick provides the native desktop window and controls. Qt WebEngine displays 
 
 ## Accessibility & Inclusion
 
-Support mouse, keyboard and presenters that send arrow or page keys. Keep keyboard focus visible, allow separate text and code fonts, and let the lecturer adjust zoom for each file. Maintain English and German interface text.
+Support mouse, keyboard and presenters that send arrow or page keys. Keep keyboard focus visible, allow separate text and code fonts, and let the lecturer adjust zoom for each file. Keep the interface in English regardless of the desktop language.
