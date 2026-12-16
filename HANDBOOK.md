@@ -40,6 +40,7 @@ New tabs start at 100% zoom. **Ctrl+0** resets only the active tab. When you sav
 
 - Press **Z** to switch between a pinned toolbar and Zen mode. In Zen mode, the toolbar hides 1.8 seconds after the pointer leaves it. Move the pointer to the top edge to reveal it. Scrolling keeps it hidden. Teleprompter remembers your choice.
 - Press **Ctrl+Shift+B** or click the chapters button to the left of the zoom controls. Select a heading to jump there. In narrow windows and full screen, the panel closes after you pick a chapter.
+- The chapter list highlights the current section and scrolls only when needed to keep it in view. Long titles end with an ellipsis so chapter and step numbers at the start stay visible.
 - Press **Ctrl+B** to toggle the file tree independently. When you switch tabs, the tree expands and scrolls to the active file. In full screen, it overlays the document and closes when you select a file.
 - Drag the inner edge of either sidebar to resize it. Teleprompter remembers the two widths separately.
 - Hover over a toolbar icon for half a second to see its action and keyboard shortcut.

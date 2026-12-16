@@ -226,7 +226,7 @@ ApplicationWindow {
         Connections {
             target: win.reader
             function onFindTextFinished(result) {
-                page.scheduleColors()
+                page.scheduleViewport()
                 findBar.matches = result.numberOfMatches
                 findBar.current = result.activeMatch
             }
@@ -733,6 +733,17 @@ ApplicationWindow {
             anchors { left: parent.left; right: parent.right; top: chapterTitle.bottom; bottom: parent.bottom; margins: 9 }
             clip: true
             model: page.chapters
+            property int activeIndex: -1
+            function revealChapter() {
+                if (visible && activeIndex >= 0) positionViewAtIndex(activeIndex, ListView.Contain)
+            }
+            onModelChanged: activeIndex = -1
+            onVisibleChanged: {
+                if (visible) page.scheduleViewport()
+                else activeIndex = -1
+            }
+            onActiveIndexChanged: Qt.callLater(revealChapter)
+            onHeightChanged: Qt.callLater(revealChapter)
             ScrollBar.vertical: ScrollBar {}
             delegate: AbstractButton {
                 id: chapter
@@ -740,28 +751,32 @@ ApplicationWindow {
                 required property var modelData
                 objectName: "chapter" + index
                 width: chapterList.width
-                height: Math.max(34, implicitContentHeight + 12)
+                height: 34
                 leftPadding: 10 + (modelData.level - 1) * 14
                 rightPadding: 10
                 focusPolicy: Qt.TabFocus
+                readonly property bool active: index === chapterList.activeIndex
                 Accessible.name: modelData.title
+                Accessible.selected: active
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: Rectangle {
                     radius: Math.min(4, theme.radius)
-                    color: chapter.hovered ? win.hover : "transparent"
+                    color: chapter.active ? Qt.alpha(win.accent, chapter.hovered ? .19 : .12)
+                                          : chapter.hovered ? win.hover : "transparent"
                     border.width: chapter.visualFocus ? 1 : 0
                     border.color: win.accent
                 }
                 contentItem: Label {
                     text: chapter.modelData.title
                     textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
                     font.pixelSize: 14
                     font.weight: chapter.modelData.level === 1 ? Font.DemiBold : Font.Normal
                 }
                 onClicked: {
                     page.runJavaScript("jumpToChapter(" + index + ")")
+                    page.scheduleViewport()
                     if (win.overlayChapters) backend.chaptersOpen = false
                     win.focusDocument()
                 }
@@ -797,7 +812,7 @@ ApplicationWindow {
             onLinkHovered: url => linkHint.text = url.toString()
             onScrollPositionChanged: {
                 linkHint.text = ""
-                scheduleColors()
+                scheduleViewport()
                 saveDelay.restart()
             }
             property int closeCount: 0
@@ -823,21 +838,27 @@ ApplicationWindow {
             property bool lazy: false
             property var chapters: null
             property bool displayed: false
-            function scheduleColors() {
-                if (ready && lazy && !colors.running) colors.start()
+            function scheduleViewport() {
+                if (ready && (lazy || chapterList.visible) && !viewport.running) viewport.start()
             }
             Timer {
-                id: colors
+                id: viewport
                 interval: 16
                 onTriggered: {
                     const version = page.revision
+                    if (chapterList.visible && chapterList.count) {
+                        page.runJavaScript("currentChapter()", index => {
+                            if (page.revision === version && chapterList.visible) chapterList.activeIndex = index
+                        })
+                    }
+                    if (!page.lazy) return
                     page.runJavaScript("visibleCode(" + version + ")", request => {
                         if (request && page.revision === version) backend.highlight(request)
                     })
                 }
             }
-            onWidthChanged: scheduleColors()
-            onHeightChanged: scheduleColors()
+            onWidthChanged: scheduleViewport()
+            onHeightChanged: scheduleViewport()
             Timer {
                 id: deferredFormat
                 interval: 250
@@ -870,14 +891,14 @@ ApplicationWindow {
                     if (page.revision !== version || !result) return
                     page.lazy = result.lazy
                     page.chapters = result.chapters
-                    page.scheduleColors()
+                    page.scheduleViewport()
                 })
             }
             // A theme switch updates the palette, mode and fonts in the same event.
             onStyleDataChanged: if (ready) Qt.callLater(restyle)
             function restyle() {
                 runJavaScript("stylePage(..." + JSON.stringify([backend.path, styleData]) + ")")
-                scheduleColors()
+                scheduleViewport()
             }
             onLoadingChanged: info => {
                 if (info.status === WebEngineView.LoadSucceededStatus) {

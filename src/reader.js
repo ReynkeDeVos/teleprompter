@@ -42,11 +42,32 @@ function addCopyButton(code) {
     code.after(button)
 }
 let revision, pieces, first, last, headings
+let chapterJump
 function jumpToChapter(index) {
     headings[index]?.scrollIntoView()
+    // Several headings near the end can share the same final scroll position.
+    chapterJump = {index, y: scrollY}
+}
+function currentChapter() {
+    if (!headings?.length) return -1
+    if (chapterJump?.y === scrollY) return chapterJump.index
+    chapterJump = null
+    if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1)
+        return headings.length - 1
+    const line = parseFloat(getComputedStyle(headings[0]).scrollMarginTop)
+        + parseFloat(getComputedStyle(document.body).lineHeight)
+    let lo = 0, hi = headings.length
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (headings[mid].getBoundingClientRect().top <= line) lo = mid + 1
+        else hi = mid
+    }
+    if (!lo && headings[0] === document.body.firstElementChild) return 0
+    return lo - 1
 }
 function render(path, html, style, page) {
     revision = page
+    chapterJump = null
     CSS.highlights.clear()
     first = last = 0
     savePosition()

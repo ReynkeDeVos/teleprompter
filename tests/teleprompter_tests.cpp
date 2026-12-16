@@ -482,6 +482,45 @@ private slots:
         }
     }
 
+    void chaptersFollowReadingPosition() {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("Chapters.md");
+        QVERIFY(write(path, "# Chapter 7: Step 1 with a title too long for the chapter panel\n\n"
+                      + QByteArray("## Section\n\nA paragraph.\n\n").repeated(36)));
+        Theme theme(dir.path());
+        Backend backend;
+        backend.open(path);
+        backend.setChaptersOpen(true);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *panel = item(window->contentItem(), "chapters");
+        auto *page = item(window->contentItem(), "page");
+        QVERIFY(panel && page);
+        QTRY_VERIFY(item(panel, "chapter0"));
+        auto *first = item(panel, "chapter0");
+        QTRY_VERIFY(first->property("active").toBool());
+        auto *title = first->property("contentItem").value<QQuickItem *>();
+        QVERIFY(title && title->property("truncated").toBool());
+        QCOMPARE(title->property("elide").toInt(), int(Qt::ElideRight));
+        QTest::keyClick(window, Qt::Key_End);
+        QTRY_VERIFY(measure(page, "scrollY") > 1000);
+        QTRY_VERIFY(item(panel, "chapter36"));
+        auto *last = item(panel, "chapter36");
+        QTRY_VERIFY(last->property("active").toBool());
+        QVERIFY(last->mapToScene({0, last->height()}).y() <= window->height());
+        auto *previous = item(panel, "chapter35");
+        QVERIFY(previous);
+        QTest::mouseClick(window, Qt::LeftButton, {}, previous->mapToScene({40, 15}).toPoint());
+        QTRY_VERIFY(previous->property("active").toBool());
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_VERIFY(item(panel, "chapter0") && item(panel, "chapter0")->property("active").toBool());
+    }
+
     void windowLoadsAndAnswersTheKeyboard() {
         // Use a temporary theme so the test is independent of the desktop.
         QTemporaryDir dir;
@@ -619,6 +658,7 @@ private slots:
         QTRY_COMPARE(window->cursor().shape(), Qt::PointingHandCursor);
         QTest::mouseClick(window, Qt::LeftButton, {}, chapterPoint);
         QTRY_VERIFY(measure(page, "scrollY") > 900);
+        QTRY_VERIFY(chapter->property("active").toBool());
         QVERIFY(chapters->isVisible());
         QTest::keyClick(window, Qt::Key_Home);
         QTRY_COMPARE(measure(page, "scrollY"), 0.);
