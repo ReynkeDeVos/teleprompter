@@ -96,6 +96,22 @@ class RendererTests(unittest.TestCase):
             ),
             (
                 "py",
+                (
+                    "class Point: pass\ndef first(points: list[Point]) -> Point:\n"
+                    "    return sorted(points, key=lambda p: p.x)[0]"
+                ),
+                {"Point": "type-name", "key": "parameter", "p": "parameter", "x": "n"},
+            ),
+            (
+                "py",
+                (
+                    "from datetime import datetime\nfrom math import pi\n"
+                    "from collections import deque\nprint(datetime.now(), deque([pi]))"
+                ),
+                {"datetime": "type-name", "pi": "constant", "deque": "type-name"},
+            ),
+            (
+                "py",
                 'from math import sqrt\ndef show(x: int) -> str:\n    return f"{sqrt(x)}"',
                 {
                     "math": "nn",
@@ -133,6 +149,22 @@ class RendererTests(unittest.TestCase):
             ),
             (
                 "cs",
+                (
+                    'using System;\n\n[Route("api/[controller]")]\n[HttpGet("{id}")]\n'
+                    "[Required, MaxLength(5)]\npublic string Title { get; set; }"
+                ),
+                {
+                    "Route": "type-name",
+                    "[controller]": "route",
+                    "HttpGet": "type-name",
+                    "id": "argument",
+                    "MaxLength": "type-name",
+                    "5": "number",
+                    "public": "k",
+                },
+            ),
+            (
+                "cs",
                 "using (var file = Open()) { if (file != null) return false; }",
                 {"using": "flow", "if": "flow", "null": "k", "false": "k"},
             ),
@@ -158,6 +190,11 @@ class RendererTests(unittest.TestCase):
                     "??": "o",
                     "=>": "o",
                 },
+            ),
+            (
+                "js",
+                'document.title = window.localStorage.getItem("name");',
+                {"document": "constant", "window": "constant", "getItem": "nf"},
             ),
             (
                 "js",
@@ -217,6 +254,11 @@ class RendererTests(unittest.TestCase):
                     "red": "css-value",
                     "x": "constant",
                 },
+            ),
+            (
+                "css",
+                "body {} :root {} *:focus {}",
+                {":": "selector", "*": "html-tag"},
             ),
             (
                 "css",

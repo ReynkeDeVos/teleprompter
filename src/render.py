@@ -15,6 +15,7 @@ from typing import ClassVar
 
 from pygments.lexer import bygroups, inherit
 from pygments.lexers import get_all_lexers, get_lexer_by_name
+from pygments.lexers.dotnet import CSharpLexer
 from pygments.lexers.html import HtmlLexer
 from pygments.lexers.shell import BashLexer, BashSessionLexer, TcshLexer
 from pygments.lexers.textfmts import HttpLexer
@@ -205,8 +206,27 @@ class SourceHtmlLexer(HtmlLexer):
     }
 
 
+class SourceCSharpLexer(CSharpLexer):
+    # Let the normal lexer read attribute arguments, including ']' inside route strings.
+    tokens: ClassVar = {
+        level: {
+            **states,
+            "root": [
+                (
+                    r"^(\s*)(\[)(?=[A-Z][^\n]*\])",
+                    bygroups(Whitespace, Name.Attribute),
+                ),
+                *states["root"],
+            ],
+        }
+        for level, states in CSharpLexer.tokens.items()
+    }
+
+
 @lru_cache(maxsize=32)
 def lexer_for(key):
+    if key == "cs":
+        return SourceCSharpLexer()
     if key == "html":
         return SourceHtmlLexer()
     return SnippetHttpLexer() if key == "http" else get_lexer_by_name(key)
@@ -308,6 +328,24 @@ CONTROL = {
 }
 CS_CONTEXTUAL = {"group", "select", "where", "from", "by", "value"}
 CS_RESOURCE = re.compile(r"\s*(?:\(|var\s+\w)")
+PY_IMPORT_ROLES = {
+    "datetime": dict.fromkeys(
+        ("date", "datetime", "time", "timedelta", "timezone", "tzinfo"), "type-name"
+    ),
+    "collections": {"deque": "type-name", "defaultdict": "type-name"},
+    "math": dict.fromkeys(("pi", "e", "tau", "inf", "nan"), "constant"),
+    "os": {"path": "variable"},
+}
+KEYWORD_ARG = re.compile(r"[ \t]*=(?!=)")
+JS_GLOBALS = {
+    "console",
+    "Math",
+    "JSON",
+    "document",
+    "window",
+    "localStorage",
+    "sessionStorage",
+}
 JS_MODIFIERS = {
     "async",
     "new",
@@ -349,9 +387,11 @@ def css_role(css, value, previous, previous_css):
     if value == ":" and css == "o":
         return "plain"
     if value == ":" and (
-        previous_css in ("nt", "nc", "nn") or previous in ("", ",", "]")
+        previous_css in ("nt", "nc", "nn") or previous in ("", ",", "]", "}", "*")
     ):
         return "selector"
+    if value == "*" and previous in ("", "}", ",", ">", "+", "~"):
+        return "html-tag"
     if (css == "k" and previous == "@") or value == "@":
         return "flow"
     if css == "n" and value == "system-ui":
@@ -409,6 +449,10 @@ def python_tokens(source, stream):
     brackets = []
     parameters = {}
     names = {}
+    imports = {}
+    lambda_params = set()
+    lambda_depth = None
+    lambda_body = False
     previous = ""
     line_start = indent = 0
     signature = importing = loop = module = False
@@ -417,6 +461,9 @@ def python_tokens(source, stream):
             if "\n" in value and not brackets:
                 line_start = offset + value.rindex("\n") + 1
                 importing = loop = False
+                imports = {}
+                lambda_params.clear()
+                lambda_depth = None
             yield offset, css, value
             continue
         if line_start is not None:
@@ -426,6 +473,12 @@ def python_tokens(source, stream):
                 parameters = {k: v for k, v in parameters.items() if v < indent}
         role = None
         if css in ("p", "s interpolation"):
+            if lambda_depth == len(brackets):
+                if value == ":":
+                    lambda_body = True
+                elif value in (")", "]", "}", ";") or (value == "," and lambda_body):
+                    lambda_params.clear()
+                    lambda_depth = None
             module = False
             if value == ")" and len(brackets) == 1:
                 signature = False
@@ -434,6 +487,9 @@ def python_tokens(source, stream):
             continue
         if css == "kn":
             importing = value == "import"
+        elif css == "k" and value == "lambda":
+            lambda_depth = len(brackets)
+            lambda_body = False
         elif css == "k" and value in CONTROL["py"]:
             loop = loop or value == "for"
             role = "flow"
@@ -460,15 +516,30 @@ def python_tokens(source, stream):
             or (value == ">" and previous == "-")
         ):
             role = "plain"
-        elif css == "nn":
+        elif css in ("nn", "nc"):
             names[value] = "type-name"
+            if previous == "from":
+                imports = PY_IMPORT_ROLES.get(value, {})
+        elif css == "nf" and previous != "." and names.get(value) == "type-name":
+            role = "type-name"
         elif css == "n":
             if signature and len(brackets) == 1 and previous in ("(", ",", "*", "**"):
                 parameters[value] = indent
-            if previous != "." and value in parameters:
+            if (
+                lambda_depth == len(brackets)
+                and not lambda_body
+                and previous in ("lambda", ",")
+            ):
+                lambda_params.add(value)
+            argument = brackets and brackets[-1] == ")" and previous in ("(", ",")
+            if (
+                previous != "." and (value in parameters or value in lambda_params)
+            ) or (argument and KEYWORD_ARG.match(source, offset + len(value))):
                 role = "parameter"
             elif importing:
-                role = "type-name" if value[0].isupper() else "function-name"
+                role = imports.get(
+                    value, "type-name" if value[0].isupper() else "function-name"
+                )
                 names[value] = role
             elif (
                 previous == "."
@@ -477,7 +548,7 @@ def python_tokens(source, stream):
             ):
                 role = "type-name"
             elif value.isupper() or (
-                previous == "." and module and value in ("pi", "e", "tau", "inf", "nan")
+                previous == "." and module and value in PY_IMPORT_ROLES["math"]
             ):
                 role = "constant"
             elif previous != ".":
@@ -486,6 +557,36 @@ def python_tokens(source, stream):
         if value != ".":
             module = role == "type-name"
         previous = value
+
+
+CS_ROUTES = {"Route", "HttpGet", "HttpPost", "HttpPut", "HttpDelete", "HttpPatch"}
+CS_ARGUMENTS = {"mi": "number", "s": "argument", "o": "operator", "k": "storage"}
+
+
+def csharp_attribute(offset, stream, brackets):
+    yield offset, bracket_style(brackets, "[", "na"), "["
+    depth = len(brackets)
+    route = False
+    for pos, css, part in stream:
+        # A clipped route can contain a quoted ']' but no closing attribute bracket.
+        if "\n" in part:
+            del brackets[depth - 1 :]
+            yield pos, css, part
+            return
+        if css == "p" and part in ("(", ")", "[", "]", "{", "}"):
+            yield pos, bracket_style(brackets, part, "na"), part
+            if len(brackets) < depth:
+                return
+        elif css in ("n", "nf") and len(brackets) == depth:
+            route = part in CS_ROUTES
+            yield pos, "na type-name", part
+        elif css == "s" and route:
+            for match in re.finditer(r"\[\w+\]|[{}]|[^\[{}]+|\[", part):
+                role = "route" if match[0][0] in "[{}" else "argument"
+                yield pos + match.start(), "na " + role, match[0]
+        else:
+            role = CS_ARGUMENTS.get(css, "plain")
+            yield pos, "na " + role, part
 
 
 def tokens_for(source, key):
@@ -504,9 +605,7 @@ def tokens_for(source, key):
     brackets = []
     generic_end = 0
     blocks = []
-    bindings = (
-        {"console": "constant", "Math": "constant", "JSON": "constant"} if js else {}
-    )
+    bindings = dict.fromkeys(JS_GLOBALS, "constant") if js else {}
     block_depth = 0
     type_declaration = False
     object_colon = -1
@@ -523,17 +622,15 @@ def tokens_for(source, key):
             yield offset, css, value
             continue
         end = offset + len(value)
-        # Pygments bundles qualified namespaces and entire C# attributes into one token.
+        # Pygments bundles qualified namespaces into one token.
         if key == "cs" and css == "nn" and "." in value:
             for part in re.finditer(r"[^.]+|\.", value):
                 style = "nn operator" if part[0] == "." else "nn"
                 yield offset + part.start(), style, part[0]
             previous, previous_css = value, css
             continue
-        if key == "cs" and css == "na" and re.fullmatch(r"\[\w+\]", value):
-            yield offset, bracket_style(brackets, "[", css), "["
-            yield offset + 1, "na type-name", value[1:-1]
-            yield end - 1, bracket_style(brackets, "]", css), "]"
+        if key == "cs" and css == "na" and value == "[":
+            yield from csharp_attribute(offset, stream, brackets)
             previous, previous_css = "]", css
             continue
         if (
@@ -621,7 +718,13 @@ def tokens_for(source, key):
                 role = "literal"
             elif js and css == "p" and value == "=>":
                 role = "storage"
-            elif js and css == "k" and value == "this":
+            elif js and (
+                (css == "k" and value == "this")
+                or (
+                    previous in (".", "?.")
+                    and value in ("textContent", "innerHTML", "innerText")
+                )
+            ):
                 role = "constant"
             elif css == "nf":
                 declaration = (
