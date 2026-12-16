@@ -145,6 +145,14 @@ class RendererTests(unittest.TestCase):
             ),
             (
                 "html",
+                (
+                    '<script src="a.js"></script><p>x</p><script>go()</script>'
+                    "<style></style><b>y</b><style>body { color: red }</style>"
+                ),
+                {"p": "nt", "go": "nf", "b": "nt", "color": "attribute"},
+            ),
+            (
+                "html",
                 "<style>p { color: red }</style><script>const x = 1;</script>",
                 {
                     "p": "css-tag",

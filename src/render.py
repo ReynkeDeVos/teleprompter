@@ -193,8 +193,14 @@ class SnippetHttpLexer(HttpLexer):
 class SourceHtmlLexer(HtmlLexer):
     # Route embedded code through the same language rules as standalone files.
     tokens: ClassVar = {
-        "script-content": [(r".+?(?=<\s*/\s*script\s*>)", Other.Script), inherit],
-        "style-content": [(r".+?(?=<\s*/\s*style\s*>)", Other.Style), inherit],
+        "script-content": [
+            (r"(?!<\s*/\s*script\s*>).+?(?=<\s*/\s*script\s*>)", Other.Script),
+            inherit,
+        ],
+        "style-content": [
+            (r"(?!<\s*/\s*style\s*>).+?(?=<\s*/\s*style\s*>)", Other.Style),
+            inherit,
+        ],
     }
 
 
