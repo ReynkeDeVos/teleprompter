@@ -537,9 +537,8 @@ def python_tokens(source, stream):
             ) or (argument and KEYWORD_ARG.match(source, offset + len(value))):
                 role = "parameter"
             elif importing:
-                role = imports.get(
-                    value, "type-name" if value[0].isupper() else "function-name"
-                )
+                role = "type-name" if value[0].isupper() else "function-name"
+                role = imports.get(value, "constant" if value.isupper() else role)
                 names[value] = role
             elif (
                 previous == "."

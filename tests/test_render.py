@@ -341,6 +341,10 @@ class RendererTests(unittest.TestCase):
         self.assertEqual(html.count('class="n">app'), 1)
 
     def test_scoped_names_and_f_string_brackets(self):
+        source = "from settings import DEBUG\nclass A: pass\nif DEBUG: print(A)"
+        html = render(source, "py")
+        self.assertEqual(html.count('class="n constant">DEBUG'), 2)
+        self.assertIn('class="n type-name">A', html)
         source = 'def show(x):\n    return f"{x!r}"\nx = 1\nprint(x)'
         html = render(source, "py")
         self.assertEqual(html.count('class="n parameter">x'), 2)
