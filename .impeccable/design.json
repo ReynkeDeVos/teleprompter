@@ -288,7 +288,7 @@
       "kind": "nav",
       "refersTo": "tab",
       "description": "The active tab pairs a semibold filename with a separate close button.",
-      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><div class=\"ds-tab\"><button class=\"ds-name\" aria-current=\"page\">01-Funktionen.md</button><button class=\"ds-tool\" aria-label=\"Close 01-Funktionen.md\"><svg width=\"24\" height=\"24\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 8l8 8M16 8l-8 8\"/></svg></button></div></div>",
+      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><div class=\"ds-tab\"><button class=\"ds-name\" aria-current=\"page\">01-Functions.md</button><button class=\"ds-tool\" aria-label=\"Close 01-Functions.md\"><svg width=\"24\" height=\"24\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 8l8 8M16 8l-8 8\"/></svg></button></div></div>",
       "css": ".ds-tool{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:5px;padding:0;background:transparent;color:#8c8c8c}.ds-tool:hover,.ds-tool:active{color:#bfbfbf;background:rgb(191 191 191 / 8%)}.ds-tool:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}.ds-tool:disabled{opacity:.35}.ds-tab{display:flex;align-items:center;background:rgb(72 160 199 / 20%);border-radius:4px;padding-right:4px}.ds-name{border:0;background:none;color:#bfbfbf;text-align:left;height:34px;width:148px;padding:0 10px;font:600 13px Inter,sans-serif}.ds-tab .ds-tool{width:24px;height:24px;border-radius:4px}.ds-name:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}.ds-name:hover,.ds-name:active{color:#bfbfbf}"
     },
     {
@@ -296,7 +296,7 @@
       "kind": "nav",
       "refersTo": "file-row",
       "description": "The tree and active tab show the same filename. Focus can move separately.",
-      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><button class=\"ds-file\" aria-current=\"page\"><svg aria-hidden=\"true\" width=\"19\" height=\"19\" viewBox=\"0 0 32 32\"><path fill=\"#42a5f5\" d=\"m14 10-4 3.5L6 10H4v12h4v-6l2 2 2-2v6h4V10zm12 6v-6h-4v6h-4l6 8 6-8z\"/></svg>01-Funktionen.md</button></div>",
+      "html": "<div style=\"background:#191a1b;padding:8px;display:flex;align-items:center;gap:2px\"><button class=\"ds-file\" aria-current=\"page\"><svg aria-hidden=\"true\" width=\"19\" height=\"19\" viewBox=\"0 0 32 32\"><path fill=\"#42a5f5\" d=\"m14 10-4 3.5L6 10H4v12h4v-6l2 2 2-2v6h4V10zm12 6v-6h-4v6h-4l6 8 6-8z\"/></svg>01-Functions.md</button></div>",
       "css": ".ds-file{display:flex;align-items:center;gap:9px;padding:0 9px;width:100%;height:34px;border:0;border-radius:4px;color:#ededed;background:rgb(72 160 199 / 26%);font:600 14px Inter,sans-serif}.ds-file:hover,.ds-file:active{background:rgb(72 160 199 / 34%)}.ds-file:focus-visible{outline:1px solid #48a0c7;outline-offset:-1px}"
     },
     {
@@ -312,7 +312,7 @@
       "kind": "custom",
       "refersTo": "code-block",
       "description": "Markdown preview in VS Code Dark 2026. A question remains distinct from the example.",
-      "html": "<pre class=\"ds-code\"><code><span class=\"ds-question\"># ? Wann wird rabatt aufgerufen?</span>\n<span class=\"ds-call\">print</span>(<span class=\"ds-call\">list</span>(<span class=\"ds-call\">map</span>(rabatt, preise)))</code></pre>",
+      "html": "<pre class=\"ds-code\"><code><span class=\"ds-question\"># ? When does discount run?</span>\n<span class=\"ds-call\">print</span>(<span class=\"ds-call\">list</span>(<span class=\"ds-call\">map</span>(discount, prices)))</code></pre>",
       "css": ".ds-code{margin:0 0 1em;padding:clamp(10px,3vw,16px);border:1px solid #2a2b2c;border-radius:3px;background:#242526;color:#bbbebf;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}.ds-code code{display:block;font:14px/1.357 \"JetBrainsMono NF\",\"JetBrainsMono Nerd Font\",\"GeistMono NF\",\"Droid Sans Mono\",monospace}.ds-call{color:#4ec9b0}.ds-question{color:#61b6f0}"
     },
     {
@@ -320,7 +320,7 @@
       "kind": "custom",
       "refersTo": "quote",
       "description": "Markdown blockquotes separate stage directions from the spoken text.",
-      "html": "<blockquote class=\"ds-quote\">Wechsel zur Live-Demo. Jetzt die Klammern hinter <code>rabatt</code> ergänzen und den Fehler gemeinsam lesen.</blockquote>",
+      "html": "<blockquote class=\"ds-quote\">Live demo. Replace <code>discount</code> with <code>discount()</code> in the call to <code>map</code>. Read the error together.</blockquote>",
       "css": ".ds-quote{font:14px/1.6 system-ui,sans-serif;padding:.6em 1em;margin:0 0 1em;color:#bbbebf;background:#242526;border-left:3px solid #48a0c7}.ds-quote code{font:1em/1.357 \"JetBrainsMono NF\",monospace;border-radius:4px;color:#c9d1d9;background:#ffffff12;padding:1px 3px}"
     }
   ],

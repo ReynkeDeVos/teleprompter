@@ -146,25 +146,25 @@ class RendererTests(unittest.TestCase):
     def test_isolated_stdin_to_fragment(self):
         html = subprocess.check_output(
             ["/usr/bin/python", "-I", "-c", SCRIPT.read_text(), "json"],
-            input='{"Gruß":"<b>"}',
+            input='{"Hello 👋":"<b>"}',
             encoding="utf-8",
         )
         self.assertTrue(html.startswith('<pre data-lang="json"><code>'))
         self.assertIn('class="nt"', html)
         self.assertNotIn("<b>", html)
-        self.assertEqual(text(html), '{"Gruß":"<b>"}')
+        self.assertEqual(text(html), '{"Hello 👋":"<b>"}')
 
     def test_offline_markdown(self):
         html = render(
-            "# ~~Alt~~\n\n|A|B|\n|---|---|\n|1|2|\n\n"
+            "# ~~Old~~\n\n|A|B|\n|---|---|\n|1|2|\n\n"
             "<script>alert(1)</script>\n\n"
-            "![Bild](https://example.com/a) [Datei](file:///etc/passwd) [Text](https://example.com/)\n\n"
+            "![Image](https://example.com/a) [File](file:///etc/passwd) [Text](https://example.com/)\n\n"
             '```x"><img\n<unsafe>\n```\n',
             "md",
         )
-        self.assertIn("<h1><s>Alt</s></h1>", html)
+        self.assertIn("<h1><s>Old</s></h1>", html)
         self.assertIn("<table>", html)
-        self.assertIn("Bild", html)
+        self.assertIn("Image", html)
         self.assertIn('href="https://example.com/"', html)
         self.assertIn('target="_blank" rel="noopener noreferrer">Text</a>', html)
         self.assertIn("&lt;unsafe&gt;", html)

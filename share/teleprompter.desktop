@@ -7,5 +7,5 @@ Exec=teleprompter %F
 Icon=teleprompter
 Terminal=false
 Categories=Office;Viewer;
-Keywords=Markdown;Lectures;Vorlesung;Code;
+Keywords=Markdown;Lectures;Syntax Highlighting;Code;
 StartupWMClass=teleprompter

@@ -1,15 +1,15 @@
-# Filtern mit Prädikaten
+# Filtering with predicates
 
-Heute behalten wir nur die Preise, die **mindestens 20 Euro** betragen.
+Keep only prices of **€20 or more**.
 
 ```javascript
-const preise = [10, 20, 30];
-// ? Was passiert bei genau 20 Euro?
-const auswahl = preise.filter(preis => preis >= 20);
-console.log(auswahl);
+const prices = [10, 20, 30];
+// ? What happens at exactly €20?
+const selection = prices.filter(price => price >= 20);
+console.log(selection);
 ```
 
-| Methode | Ergebnis |
+| Method | Result |
 | --- | --- |
-| `map` | Ein neuer Wert pro Element |
-| `filter` | Alle passenden Elemente |
+| `map` | One new value per item |
+| `filter` | Only the items that match |

@@ -1,3 +1,3 @@
-preise = [10, 20, 30]
-# ? Was passiert bei genau 20 Euro?
-print([preis for preis in preise if preis >= 20])
+prices = [10, 20, 30]
+# ? What happens at exactly €20?
+print([price for price in prices if price >= 20])

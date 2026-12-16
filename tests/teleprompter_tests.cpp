@@ -288,7 +288,7 @@ private slots:
     void restoresTabsInOrderAndSkipsClosedAndMissingFiles() {
         QTemporaryDir library, examples;
         QVERIFY(QDir(library.path()).mkdir("Week 1"));
-        const auto notes = library.filePath("Week 1/Übung, 1.md");
+        const auto notes = library.filePath("Week 1/Exercise, π.md");
         const auto code = examples.filePath("demo.py");
         const auto more = library.filePath("More.md");
         const auto closed = examples.filePath("Closed.md");

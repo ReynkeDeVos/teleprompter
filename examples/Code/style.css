@@ -5,8 +5,8 @@ body {
   font: 20px/1.6 system-ui, sans-serif;
 }
 
-/* ! Eine Klasse hat Vorrang vor dem Elementselektor. */
-.hinweis {
+/* ! A class selector takes precedence over a type selector. */
+.note {
   color: #ffba78;
 }
 

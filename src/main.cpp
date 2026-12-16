@@ -57,8 +57,8 @@ int main(int argc, char *argv[]) {
         backend.openUrls(urls);
     } else if (!backend.restore()) {
         QDir bin(app.applicationDirPath());
-        auto path = bin.filePath("../share/teleprompter/examples/01-Funktionen.md");
-        if (!QFileInfo::exists(path)) path = bin.filePath("../examples/01-Funktionen.md");
+        auto path = bin.filePath("../share/teleprompter/examples/01-Functions.md");
+        if (!QFileInfo::exists(path)) path = bin.filePath("../examples/01-Functions.md");
         backend.open(path);
     }
 

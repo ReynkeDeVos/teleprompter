@@ -30,7 +30,7 @@ Qt Quick provides the native desktop window and controls. Qt WebEngine displays 
 
 ## Evidence on Hand
 
-- [Functions as values](examples/01-Funktionen.md) pairs a script with teaching cues, a live demonstration and examples in several languages.
+- [Functions as values](examples/01-Functions.md) pairs a script with teaching cues, a live demonstration and examples in several languages.
 - [Filtering with predicates](examples/02-Filter.md) and [the Python example](examples/Code/filter.py) exercise the switch from narration to reference code.
 - [The HTML example](examples/Code/index.html) and [its stylesheet](examples/Code/style.css) demonstrate the local page preview.
 - [The desktop screenshot](preview.png) shows a lecture with several open tabs.

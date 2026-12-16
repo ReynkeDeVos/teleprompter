@@ -1,12 +1,14 @@
 # Teleprompter
 
-Dein Skript fürs Live-Coding unter Omarchy. Wechsle von deinen Markdown-Notizen zum Codebeispiel und zurück. Teleprompter merkt sich in jedem Tab, wo du warst.
+A read-only Markdown viewer for live coding on Omarchy. Syntax highlighting works right inside code blocks, including all nine Better Comments Next tags.
 
-https://github.com/user-attachments/assets/67c4c016-be07-4cfb-99fa-09fecad65b7e
+![Python and TypeScript in a Markdown lesson, with the file tree on the left and chapters on the right](preview.png)
+
+Press **Z** for Zen mode, **Ctrl+Shift+B** to jump between chapters, or **Ctrl+B** to browse files.
 
 ```sh
 bin/build
-./build/teleprompter examples/01-Funktionen.md
+./build/teleprompter examples/01-Functions.md
 ```
 
-[Abhängigkeiten und Installation](HANDBUCH.md#lokal-bauen-und-testen) · [Tastenkürzel](HANDBUCH.md#vortragen)
+[Installation](HANDBOOK.md#installation) · [Keyboard shortcuts](HANDBOOK.md#keyboard-shortcuts)
