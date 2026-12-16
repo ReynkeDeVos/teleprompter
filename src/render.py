@@ -256,6 +256,12 @@ def base_tokens(source, key, lexer, shell):
                 )
         if kind in Comment and (match := TAG.match(value)):
             tag = TAGS.get(match[1].lower())
+            if (
+                tag == "strike"
+                and value.startswith("//")
+                and not value.startswith("// // ")
+            ):
+                tag = None
             if tag:
                 # Better Comments Next leaves the comment delimiters in the theme color.
                 start = match.start(1)

@@ -59,6 +59,8 @@ print(list(map(discount, prices)))
 
 Teleprompter recognizes all nine default **Better Comments Next** categories inside actual comments. Put a space between the comment delimiter and the tag, then another before the text. Examples include `# ! Warning`, `// ? Why?`, `// * Key idea`, `// TODO: Compare results`, `/* ! Color */` and `<!-- ? Which rule wins? -->`. Tag colors work locally without VS Code or extension settings.
 
+In `// // text`, strikethrough starts at the second pair of slashes. Both pairs need a space after them. `//// text`, `// //text` and `// //` stay regular comments.
+
 Try `python`, `csharp`, `javascript`, `typescript`, `bash`, `http`, `json`, `html` or `css`. You can also open source files directly. Teleprompter reads UTF-8 text files up to 2 MiB. Markdown supports headings, emphasis, tables, block quotes and code blocks.
 
 In large documents, you can search the full text as soon as the preview opens. Teleprompter highlights code on screen and one screen above and below it. Colors may settle briefly after a long jump, especially inside multiline comments. Comments highlighted this way retain their colors but lose bold and italic styling. Markdown **bold** and *italics* work at any document size.
