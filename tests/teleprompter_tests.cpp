@@ -505,6 +505,8 @@ private slots:
         QTRY_COMPARE(measure(page, "innerWidth"), 480.);
         // Mark the first character of a wrapped line halfway through the paragraph.
         QVERIFY(measure(page, R"(
+            // Wait for Chromium to deliver each scroll before resizing the window.
+            addEventListener('scroll', () => window.lastScroll = scrollY)
             const selection = getSelection()
             selection.collapse(document.querySelector('p').firstChild, 1100)
             selection.modify('move', 'backward', 'lineboundary')
@@ -514,7 +516,8 @@ private slots:
         for (auto target : {"getSelection().getRangeAt(0)", "document.querySelector('h2')",
                             "document.querySelector('.bc-alert')"}) {
             const auto top = QString(target) + ".getBoundingClientRect().top";
-            QVERIFY(measure(page, "scrollBy(0, " + top + " - 4); scrollY") > 0);
+            const auto position = measure(page, "scrollBy(0, " + top + " - 4); scrollY");
+            QTRY_COMPARE(measure(page, "window.lastScroll"), position);
             QTRY_VERIFY(qAbs(measure(page, top) - 4) <= 1);
             for (int width : {680, 560, 480}) {
                 window->resize(width, 480);
@@ -527,6 +530,7 @@ private slots:
         QTRY_VERIFY(qAbs(measure(page, "document.querySelector('.bc-alert').getBoundingClientRect().top") - 4) <= 1);
         const auto end = measure(page, "scrollTo(0, document.body.scrollHeight); scrollY");
         QVERIFY(end > 1000);
+        QTRY_COMPARE(measure(page, "window.lastScroll"), end);
         window->resize(480, 760);
         QTRY_COMPARE(measure(page, "innerHeight"), 760.);
         QTRY_COMPARE(measure(page, "scrollY"), end);
@@ -543,7 +547,8 @@ private slots:
         QVERIFY(write(shortFile, QByteArray("Short paragraph.\n\n").repeated(7)));
         backend.open(shortFile);
         QTRY_COMPARE(measure(page, "document.querySelectorAll('p').length"), 7.);
-        QVERIFY(measure(page, "scrollTo(0, 60); scrollY") > 0);
+        QCOMPARE(measure(page, "scrollTo(0, 60); scrollY"), 60.);
+        QTRY_COMPARE(measure(page, "window.lastScroll"), 60.);
         window->resize(680, 900);
         QTRY_COMPARE(measure(page, "innerHeight"), 900.);
         QTRY_COMPARE(measure(page, "scrollY"), 60.);
