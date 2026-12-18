@@ -32,8 +32,13 @@ function restorePosition() {
 
 // Keep the same character throughout a resize, even when it wraps into the middle of a line.
 let topLine
+function trackLine(line) {
+    topLine = {...line, scroll: scrollY, width: innerWidth, height: innerHeight}
+}
 function rememberLine() {
     if (topLine?.scroll === scrollY) return
+    // A toolbar update can see the new viewport and clamped scrollY before resize fires.
+    if (topLine && (topLine.width !== innerWidth || topLine.height !== innerHeight)) return
     topLine = null
     const root = document.documentElement
     if (root.style.minHeight && (!scrollY || scrollY + innerHeight <= document.body.offsetHeight))
@@ -50,7 +55,7 @@ function rememberLine() {
         if (range.startOffset < node.length) range.setEnd(node, range.startOffset + 1)
         const rect = range.getBoundingClientRect()
         if (rect.bottom <= 0) continue
-        topLine = {range, top: rect.top, scroll: scrollY}
+        trackLine({range, top: rect.top})
         break
     }
 }
@@ -62,7 +67,7 @@ function restoreLine() {
     const height = y + innerHeight
     document.documentElement.style.minHeight = height > document.body.offsetHeight ? height + "px" : ""
     scrollTo(0, y)
-    topLine.scroll = scrollY
+    trackLine(topLine)
 }
 addEventListener("scroll", rememberLine)
 addEventListener("resize", restoreLine)
@@ -84,7 +89,7 @@ function jumpToChapter(index) {
     document.documentElement.style.minHeight = ""
     headings[index]?.scrollIntoView()
     // Keep the heading below the floating toolbar until the reader scrolls again.
-    topLine = {chapter: index, scroll: scrollY}
+    trackLine({chapter: index})
 }
 function currentChapter() {
     if (!headings?.length) return -1

@@ -531,16 +531,22 @@ private slots:
         const auto end = measure(page, "scrollTo(0, document.body.scrollHeight); scrollY");
         QVERIFY(end > 1000);
         QTRY_COMPARE(measure(page, "window.lastScroll"), end);
-        window->resize(480, 760);
+        // Growing across the toolbar breakpoint can clamp scrollY before the resize event.
+        const QString margin = "parseFloat(getComputedStyle(headings[0]).scrollMarginTop)";
+        const QString passage = "document.querySelector('p:nth-last-child(4)').getBoundingClientRect().top";
+        const auto top = measure(page, passage);
+        const auto twoRows = measure(page, margin, 0);
+        window->resize(680, 760);
         QTRY_COMPARE(measure(page, "innerHeight"), 760.);
-        QTRY_COMPARE(measure(page, "scrollY"), end);
+        QTRY_VERIFY(measure(page, margin, 0) < twoRows);
+        QTRY_VERIFY(qAbs(measure(page, passage) - top) <= 1);
 
         // A chapter jump leaves room for the floating toolbar, even when it changes rows.
         QVERIFY(measure(page, "jumpToChapter(0); scrollY", 0) > 0);
-        window->resize(680, 320);
-        QTRY_COMPARE(measure(page, "innerWidth"), 680.);
-        QTRY_VERIFY(qAbs(measure(page, "headings[0].getBoundingClientRect().top - "
-                                       "parseFloat(getComputedStyle(headings[0]).scrollMarginTop)", 0)) <= 1);
+        window->resize(480, 320);
+        QTRY_COMPARE(measure(page, "innerWidth"), 480.);
+        QTRY_COMPARE(measure(page, margin, 0), twoRows);
+        QTRY_VERIFY(qAbs(measure(page, "headings[0].getBoundingClientRect().top", 0) - twoRows) <= 1);
 
         // Once the whole document fits again, Home should remove any extra scroll space.
         const auto shortFile = dir.filePath("Short.md");
