@@ -530,6 +530,25 @@ private slots:
         window->resize(480, 760);
         QTRY_COMPARE(measure(page, "innerHeight"), 760.);
         QTRY_COMPARE(measure(page, "scrollY"), end);
+
+        // A chapter jump leaves room for the floating toolbar, even when it changes rows.
+        QVERIFY(measure(page, "jumpToChapter(0); scrollY", 0) > 0);
+        window->resize(680, 320);
+        QTRY_COMPARE(measure(page, "innerWidth"), 680.);
+        QTRY_VERIFY(qAbs(measure(page, "headings[0].getBoundingClientRect().top - "
+                                       "parseFloat(getComputedStyle(headings[0]).scrollMarginTop)", 0)) <= 1);
+
+        // Once the whole document fits again, Home should remove any extra scroll space.
+        const auto shortFile = dir.filePath("Short.md");
+        QVERIFY(write(shortFile, QByteArray("Short paragraph.\n\n").repeated(7)));
+        backend.open(shortFile);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('p').length"), 7.);
+        QVERIFY(measure(page, "scrollTo(0, 60); scrollY") > 0);
+        window->resize(680, 900);
+        QTRY_COMPARE(measure(page, "innerHeight"), 900.);
+        QTRY_COMPARE(measure(page, "scrollY"), 60.);
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_COMPARE(measure(page, "document.documentElement.scrollHeight"), 900.);
     }
 
     void chaptersFollowReadingPosition() {

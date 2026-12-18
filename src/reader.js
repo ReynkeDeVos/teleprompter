@@ -36,7 +36,7 @@ function rememberLine() {
     if (topLine?.scroll === scrollY) return
     topLine = null
     const root = document.documentElement
-    if (root.style.minHeight && scrollY + innerHeight <= document.body.offsetHeight)
+    if (root.style.minHeight && (!scrollY || scrollY + innerHeight <= document.body.offsetHeight))
         root.style.minHeight = ""
     if (!currentFile || !scrollY) return
     const style = getComputedStyle(document.body)
@@ -56,6 +56,7 @@ function rememberLine() {
 }
 function restoreLine() {
     if (!topLine) return
+    if (topLine.chapter !== undefined) return jumpToChapter(topLine.chapter)
     const y = Math.round(scrollY + topLine.range.getBoundingClientRect().top - topLine.top)
     // Leave room below the last passage when the window grows.
     const height = y + innerHeight
@@ -79,18 +80,15 @@ function addCopyButton(code) {
     code.after(button)
 }
 let revision, pieces, first, last, headings, visibleRuns
-let chapterJump
 function jumpToChapter(index) {
+    document.documentElement.style.minHeight = ""
     headings[index]?.scrollIntoView()
-    // A pending resize can arrive before the scroll event for this jump.
-    rememberLine()
-    // Several headings near the end can share the same final scroll position.
-    chapterJump = {index, y: scrollY}
+    // Keep the heading below the floating toolbar until the reader scrolls again.
+    topLine = {chapter: index, scroll: scrollY}
 }
 function currentChapter() {
     if (!headings?.length) return -1
-    if (chapterJump?.y === scrollY) return chapterJump.index
-    chapterJump = null
+    if (topLine?.scroll === scrollY && topLine.chapter !== undefined) return topLine.chapter
     if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1)
         return headings.length - 1
     const line = parseFloat(getComputedStyle(headings[0]).scrollMarginTop)
@@ -106,7 +104,6 @@ function currentChapter() {
 }
 function render(path, html, style, page) {
     revision = page
-    chapterJump = null
     CSS.highlights.clear()
     visibleRuns = null
     first = last = 0
