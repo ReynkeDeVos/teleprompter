@@ -38,6 +38,7 @@ New tabs start at 100% zoom. **Ctrl+0** resets only the active tab. When you sav
 
 ## Reading and presenting
 
+- When you resize the window, adjust a sidebar or zoom, Teleprompter keeps the passage at the top in view. In Markdown and source files, the same word can move along the top line as the text wraps.
 - Press **Z** to switch between a pinned toolbar and Zen mode. In Zen mode, the toolbar hides 1.8 seconds after the pointer leaves it. Move the pointer to the top edge to reveal it. Scrolling keeps it hidden. Teleprompter remembers your choice.
 - Press **Ctrl+Shift+B** or click the chapters button to the left of the zoom controls. Select a heading to jump there. In narrow windows and full screen, the panel closes after you pick a chapter.
 - The chapter list highlights the current section and scrolls only when needed to keep it in view. Long titles end with an ellipsis so chapter and step numbers at the start stay visible.

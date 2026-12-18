@@ -29,6 +29,43 @@ function restorePosition() {
     const block = document.body.children[pos[0]]
     scrollTo(0, block ? block.offsetTop + pos[1] : pos[2])
 }
+
+// Keep the same character throughout a resize, even when it wraps into the middle of a line.
+let topLine
+function rememberLine() {
+    if (topLine?.scroll === scrollY) return
+    topLine = null
+    const root = document.documentElement
+    if (root.style.minHeight && scrollY + innerHeight <= document.body.offsetHeight)
+        root.style.minHeight = ""
+    if (!currentFile || !scrollY) return
+    const style = getComputedStyle(document.body)
+    const x = parseFloat(style.paddingLeft) + 1
+    const step = parseFloat(style.lineHeight)
+    for (let y = step / 2; y < innerHeight; y += step) {
+        const range = document.caretRangeFromPoint(x, y)
+        if (!range) continue
+        const node = range.startContainer
+        if (node.nodeType !== Node.TEXT_NODE) continue
+        if (range.startOffset < node.length) range.setEnd(node, range.startOffset + 1)
+        const rect = range.getBoundingClientRect()
+        if (rect.bottom <= 0) continue
+        topLine = {range, top: rect.top, scroll: scrollY}
+        break
+    }
+}
+function restoreLine() {
+    if (!topLine) return
+    const y = Math.round(scrollY + topLine.range.getBoundingClientRect().top - topLine.top)
+    // Leave room below the last passage when the window grows.
+    const height = y + innerHeight
+    document.documentElement.style.minHeight = height > document.body.offsetHeight ? height + "px" : ""
+    scrollTo(0, y)
+    topLine.scroll = scrollY
+}
+addEventListener("scroll", rememberLine)
+addEventListener("resize", restoreLine)
+
 function addCopyButton(code) {
     const button = document.createElement("button")
     button.className = "copy"
@@ -45,6 +82,8 @@ let revision, pieces, first, last, headings, visibleRuns
 let chapterJump
 function jumpToChapter(index) {
     headings[index]?.scrollIntoView()
+    // A pending resize can arrive before the scroll event for this jump.
+    rememberLine()
     // Several headings near the end can share the same final scroll position.
     chapterJump = {index, y: scrollY}
 }
@@ -80,6 +119,8 @@ function render(path, html, style, page) {
     pieces = document.querySelectorAll("code[data-lazy] > span")
     applyStyle(...style)
     restorePosition()
+    topLine = null
+    rememberLine()
     return {
         lazy: pieces.length > 0,
         chapters: Array.from(headings, h => ({level: Number(h.tagName[1]), title: h.textContent.trim()}))
@@ -88,9 +129,9 @@ function render(path, html, style, page) {
 function stylePage(path, style) {
     // A tab switch can update the zoom while the previous document is still visible.
     if (path !== currentFile) return
-    savePosition()
+    rememberLine()
     applyStyle(...style)
-    restorePosition()
+    restoreLine()
 }
 function applyStyle(colors, light, vscode, size, textFont, codeFont, topInset) {
     const root = document.documentElement

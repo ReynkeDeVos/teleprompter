@@ -482,6 +482,56 @@ private slots:
         }
     }
 
+    void keepsTopLineDuringReflow() {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("Lesson.md");
+        const auto words = QByteArray("What happens if we remove this entry? ").repeated(60);
+        QVERIFY(write(path, words + "\n\n## Chapter 3\n\n```py\n# "
+                      + words + "\n# ! Read here\n```\n\n" + QByteArray("More.\n\n").repeated(50)));
+        Theme theme(dir.path());
+        Backend backend;
+        backend.open(path);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        window->resize(480, 480);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *page = item(window->contentItem(), "page");
+        QVERIFY(page);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('.bc-alert').length"), 1.);
+        QTRY_COMPARE(measure(page, "innerWidth"), 480.);
+        // Mark the first character of a wrapped line halfway through the paragraph.
+        QVERIFY(measure(page, R"(
+            const selection = getSelection()
+            selection.collapse(document.querySelector('p').firstChild, 1100)
+            selection.modify('move', 'backward', 'lineboundary')
+            selection.modify('extend', 'forward', 'character')
+            selection.anchorOffset
+        )") > 0);
+        for (auto target : {"getSelection().getRangeAt(0)", "document.querySelector('h2')",
+                            "document.querySelector('.bc-alert')"}) {
+            const auto top = QString(target) + ".getBoundingClientRect().top";
+            QVERIFY(measure(page, "scrollBy(0, " + top + " - 4); scrollY") > 0);
+            QTRY_VERIFY(qAbs(measure(page, top) - 4) <= 1);
+            for (int width : {680, 560, 480}) {
+                window->resize(width, 480);
+                QTRY_COMPARE(measure(page, "innerWidth"), double(width));
+                QTRY_VERIFY(qAbs(measure(page, top) - 4) <= 1);
+            }
+        }
+        backend.setZoom(150);
+        QTRY_COMPARE(measure(page, "parseFloat(getComputedStyle(document.body).fontSize)"), 21.);
+        QTRY_VERIFY(qAbs(measure(page, "document.querySelector('.bc-alert').getBoundingClientRect().top") - 4) <= 1);
+        const auto end = measure(page, "scrollTo(0, document.body.scrollHeight); scrollY");
+        QVERIFY(end > 1000);
+        window->resize(480, 760);
+        QTRY_COMPARE(measure(page, "innerHeight"), 760.);
+        QTRY_COMPARE(measure(page, "scrollY"), end);
+    }
+
     void chaptersFollowReadingPosition() {
         QTemporaryDir dir;
         const auto path = dir.filePath("Chapters.md");
