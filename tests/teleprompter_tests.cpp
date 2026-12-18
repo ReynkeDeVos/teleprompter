@@ -482,6 +482,86 @@ private slots:
         }
     }
 
+    void keepsTopLineDuringReflow() {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("Lesson.md");
+        const auto words = QByteArray("What happens if we remove this entry? ").repeated(60);
+        QVERIFY(write(path, words + "\n\n## Chapter 3\n\n```py\n# "
+                      + words + "\n# ! Read here\n```\n\n" + QByteArray("More.\n\n").repeated(50)));
+        Theme theme(dir.path());
+        Backend backend;
+        backend.open(path);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        window->resize(480, 480);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *page = item(window->contentItem(), "page");
+        QVERIFY(page);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('.bc-alert').length"), 1.);
+        QTRY_COMPARE(measure(page, "innerWidth"), 480.);
+        // Mark the first character of a wrapped line halfway through the paragraph.
+        QVERIFY(measure(page, R"(
+            // Wait for Chromium to deliver each scroll before resizing the window.
+            addEventListener('scroll', () => window.lastScroll = scrollY)
+            const selection = getSelection()
+            selection.collapse(document.querySelector('p').firstChild, 1100)
+            selection.modify('move', 'backward', 'lineboundary')
+            selection.modify('extend', 'forward', 'character')
+            selection.anchorOffset
+        )") > 0);
+        for (auto target : {"getSelection().getRangeAt(0)", "document.querySelector('h2')",
+                            "document.querySelector('.bc-alert')"}) {
+            const auto top = QString(target) + ".getBoundingClientRect().top";
+            const auto position = measure(page, "scrollBy(0, " + top + " - 4); scrollY");
+            QTRY_COMPARE(measure(page, "window.lastScroll"), position);
+            QTRY_VERIFY(qAbs(measure(page, top) - 4) <= 1);
+            for (int width : {680, 560, 480}) {
+                window->resize(width, 480);
+                QTRY_COMPARE(measure(page, "innerWidth"), double(width));
+                QTRY_VERIFY(qAbs(measure(page, top) - 4) <= 1);
+            }
+        }
+        backend.setZoom(150);
+        QTRY_COMPARE(measure(page, "parseFloat(getComputedStyle(document.body).fontSize)"), 21.);
+        QTRY_VERIFY(qAbs(measure(page, "document.querySelector('.bc-alert').getBoundingClientRect().top") - 4) <= 1);
+        const auto end = measure(page, "scrollTo(0, document.body.scrollHeight); scrollY");
+        QVERIFY(end > 1000);
+        QTRY_COMPARE(measure(page, "window.lastScroll"), end);
+        // Growing across the toolbar breakpoint can clamp scrollY before the resize event.
+        const QString margin = "parseFloat(getComputedStyle(headings[0]).scrollMarginTop)";
+        const QString passage = "document.querySelector('p:nth-last-child(4)').getBoundingClientRect().top";
+        const auto top = measure(page, passage);
+        const auto twoRows = measure(page, margin, 0);
+        window->resize(680, 760);
+        QTRY_COMPARE(measure(page, "innerHeight"), 760.);
+        QTRY_VERIFY(measure(page, margin, 0) < twoRows);
+        QTRY_VERIFY(qAbs(measure(page, passage) - top) <= 1);
+
+        // A chapter jump leaves room for the floating toolbar, even when it changes rows.
+        QVERIFY(measure(page, "jumpToChapter(0); scrollY", 0) > 0);
+        window->resize(480, 320);
+        QTRY_COMPARE(measure(page, "innerWidth"), 480.);
+        QTRY_COMPARE(measure(page, margin, 0), twoRows);
+        QTRY_VERIFY(qAbs(measure(page, "headings[0].getBoundingClientRect().top", 0) - twoRows) <= 1);
+
+        // Once the whole document fits again, Home should remove any extra scroll space.
+        const auto shortFile = dir.filePath("Short.md");
+        QVERIFY(write(shortFile, QByteArray("Short paragraph.\n\n").repeated(7)));
+        backend.open(shortFile);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('p').length"), 7.);
+        QCOMPARE(measure(page, "scrollTo(0, 60); scrollY"), 60.);
+        QTRY_COMPARE(measure(page, "window.lastScroll"), 60.);
+        window->resize(680, 900);
+        QTRY_COMPARE(measure(page, "innerHeight"), 900.);
+        QTRY_COMPARE(measure(page, "scrollY"), 60.);
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_COMPARE(measure(page, "document.documentElement.scrollHeight"), 900.);
+    }
+
     void chaptersFollowReadingPosition() {
         QTemporaryDir dir;
         const auto path = dir.filePath("Chapters.md");
