@@ -244,6 +244,10 @@ void Lexer::advance(int end, const Paint &paint, const Cancelled &cancelled, boo
                     const auto &style = rule.styles[i];
                     // The second capture holds the language, before any optional Markdown fence title.
                     if (style == "@fence") bodyLanguage = source.mid(offsets[4], offsets[5] - offsets[4]);
+                    // Nested HTTP examples forward raw tokens, so read the header before forwarding its value.
+                    if (style == "l" && key == "http" && rule.styles.first() == "na" &&
+                        source.mid(offsets[2], offsets[3] - offsets[2]).compare("content-type", Qt::CaseInsensitive) == 0)
+                        bodyLanguage = source.mid(a, b - a).section(';', 0, 0).trimmed().section('/', -1).section('+', -1);
                     if (raw && !style.startsWith('@'))
                         paint(a, qMin<int>(b, length), style);
                     else
@@ -531,9 +535,6 @@ void Lexer::token(int pos, int stop, const QString &raw, const Paint &paint, con
             cancelled, forward || inherit);
         return;
     }
-    if (key == "http" && raw == "l" && previous == ":" && bodyLanguage == "?")
-        bodyLanguage = v.section(';', 0, 0).trimmed().section('/', -1).section('+', -1);
-    if (key == "http" && raw == "na" && v.compare("content-type", Qt::CaseInsensitive) == 0) bodyLanguage = "?";
     QString css = baseStyle(raw);
     const bool space = v.trimmed().isEmpty();
     const auto rest = QStringView(source).sliced(stop);

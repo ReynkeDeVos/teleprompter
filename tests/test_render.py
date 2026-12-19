@@ -565,6 +565,16 @@ class RendererTests(unittest.TestCase):
             ("```python title\nprint(1)\n```", "nb", "print"),
             ("```cs\nvoid Run() {}\n```", "k", "void"),
             ("```html\n<script>const x = 1;</script>\n```", "k", "const"),
+            (
+                '```http\nPOST /api HTTP/1.1\nContent-Type: application/json\n\n{"a": 42}\n```',
+                "mi",
+                "42",
+            ),
+            (
+                "```http\nHTTP/1.1 200 OK\ncontent-type: text/html; charset=utf-8\n\n<b>Hi</b>\n```",
+                "nt",
+                "b",
+            ),
             ("```console\n$ echo hi\n```", "nb", "echo"),
             ("- - **nested**", "gs", "**nested**"),
         ]:
