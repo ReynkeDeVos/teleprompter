@@ -560,6 +560,31 @@ class RendererTests(unittest.TestCase):
         nested = render("````markdown\n```python\n# ? why\n```\n````", "md")
         self.assertIn('class="bc-question"', nested)
 
+    def test_nested_markdown_resolves_inner_lexers_before_styling(self):
+        for snippet, style, value in [
+            ("```python title\nprint(1)\n```", "nb", "print"),
+            ("```cs\nvoid Run() {}\n```", "k", "void"),
+            ("```html\n<script>const x = 1;</script>\n```", "k", "const"),
+            ("```console\n$ echo hi\n```", "nb", "echo"),
+            ("- - **nested**", "gs", "**nested**"),
+        ]:
+            with self.subTest(snippet=snippet):
+                html = render(f"````markdown\n{snippet}\n````", "md")
+                self.assertIn(f'<span class="{style}">{value}</span>', html)
+                runs = next(ranges(snippet + "\n", "md"))
+                start = snippet.index(value)
+                self.assertIn(
+                    (style, start, start + len(value)),
+                    zip(runs[::3], runs[1::3], runs[2::3]),
+                )
+
+    def test_clipped_attribute_resumes_without_empty_highlights(self):
+        source = '[Route("api/[controller]"\nint x = 1;\n'
+        html = render(source, "cs")
+        self.assertNotIn('class=""', html)
+        self.assertIn('\n<span class="kt">int</span>', html)
+        self.assertNotIn("", next(ranges(source, "cs")))
+
     def test_viewport_merges_adjacent_tokens_across_unicode_offsets(self):
         source = 'def f(x: str) -> str: return "😀"'
         runs = next(ranges(source, "py"))

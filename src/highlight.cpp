@@ -56,8 +56,9 @@ std::shared_ptr<Grammar> grammar(const QString &key) {
                 auto regex = fields.at(0).toString();
                 int error;
                 size_t offset;
-                auto *pattern = pcre2_compile(regex.utf16(), regex.size(), PCRE2_UTF | PCRE2_UCP | PCRE2_ANCHORED,
-                                              &error, &offset, nullptr);
+                // Anchored rules only need this cursor. Searching ahead for a required character costs O(n²).
+                constexpr auto flags = PCRE2_UTF | PCRE2_UCP | PCRE2_ANCHORED | PCRE2_NO_START_OPTIMIZE;
+                auto *pattern = pcre2_compile(regex.utf16(), regex.size(), flags, &error, &offset, nullptr);
                 if (!pattern) {
                     qWarning() << "Invalid lexer rule" << name << it.key() << error << offset;
                     continue;
@@ -97,6 +98,10 @@ QString baseStyle(const QString &style) {
     return groups.value(style, style);
 }
 
+QRegularExpression lookahead(const QString &pattern) {
+    return QRegularExpression("(*NO_START_OPT)" + pattern);
+}
+
 bool starts(QStringView text, const QRegularExpression &pattern) {
     return pattern
         .matchView(text, 0, QRegularExpression::NormalMatch,
@@ -127,7 +132,8 @@ class Lexer {
 
   private:
     bool yamlIndentation(const Rule &rule, int end);
-    void token(int pos, int stop, const QString &raw, const Paint &paint, const Cancelled &cancelled);
+    void token(int pos, int stop, const QString &raw, const Paint &paint, const Cancelled &cancelled,
+               bool forward = false);
     QString python(int pos, const QString &css, const QString &v);
     QString role(int pos, const QString &css, const QString &v);
     QString bracket(const QString &css, const QString &v);
@@ -235,10 +241,13 @@ void Lexer::advance(int end, const Paint &paint, const Cancelled &cancelled, boo
                     if (group >= count) break;
                     auto a = offsets[2 * group], b = offsets[2 * group + 1];
                     if (a >= b || a >= size_t(length)) continue;
-                    if (raw)
-                        paint(a, qMin<int>(b, length), rule.styles[i]);
+                    const auto &style = rule.styles[i];
+                    // The second capture holds the language, before any optional Markdown fence title.
+                    if (style == "@fence") bodyLanguage = source.mid(offsets[4], offsets[5] - offsets[4]);
+                    if (raw && !style.startsWith('@'))
+                        paint(a, qMin<int>(b, length), style);
                     else
-                        token(a, qMin<int>(b, length), rule.styles[i], paint, cancelled);
+                        token(a, qMin<int>(b, length), style, paint, cancelled, raw);
                 }
                 empty = offsets[1] == size_t(cursor) ? empty + 1 : 0;
                 cursor = offsets[1];
@@ -289,7 +298,7 @@ QString Lexer::python(int pos, const QString &css, const QString &v) {
     }
     const auto rest = QStringView(source).sliced(pos + v.size());
     const int depth = brackets.size();
-    static const QRegularExpression argument(R"([ \t]*=(?!=))");
+    static const auto argument = lookahead(R"([ \t]*=(?!=))");
     if (css == "kn")
         importing = v == "import";
     else if (css == "k" && v == "lambda") {
@@ -355,7 +364,7 @@ bool Lexer::attribute(int pos, const QString &css, const QString &v, const Paint
     } else if (v.contains('\n')) {
         brackets.truncate(attributeDepth - 1);
         attributeDepth = 0;
-        paint(pos, pos + v.size(), css);
+        if (!css.isEmpty()) paint(pos, pos + v.size(), css);
     } else if (css == "p" && oneOf(v, {"(", ")", "[", "]", "{", "}"})) {
         paint(pos, pos + 1, bracket("na", v));
         if (brackets.size() < attributeDepth) attributeDepth = 0;
@@ -392,8 +401,9 @@ QString cssRole(const QString &css, const QString &v, const QString &previous, c
     return {};
 }
 
-const QRegularExpression call(R"([ \t]*\()");
-const QRegularExpression arrow(R"(\s*(?:async\s+)?(?:\w+|\([^()]*\))\s*=>)");
+const auto call = lookahead(R"([ \t]*\()");
+const QString arrowPattern(R"(\s*(?:async\s+)?(?:\w+|\([^()]*\))\s*=>)");
+const auto arrow = lookahead(arrowPattern);
 
 QString Lexer::role(int pos, const QString &css, const QString &v) {
     const int end = pos + v.size();
@@ -421,7 +431,7 @@ QString Lexer::role(int pos, const QString &css, const QString &v) {
         return "flow";
     if (js && oneOf(previous, {"interface", "type"}) && css == "n") typeDeclaration = true;
     if (js && v == ";") typeDeclaration = false;
-    static const QRegularExpression resource(R"(\s*(?:\(|var\s+\w))");
+    static const auto resource = lookahead(R"(\s*(?:\(|var\s+\w))");
     if (cs && v == "using" && starts(rest, resource)) return "flow";
     if (cs && previous == "using" && oneOf(v, {"static", "var"})) return "storage";
     if (cs && css == "p" && v == ".") return "operator";
@@ -454,8 +464,9 @@ QString Lexer::role(int pos, const QString &css, const QString &v) {
     }
     if (js && css == "kt") return v.front().isDigit() ? "number" : "type-name";
     if (css == "kt") return {};
-    static const QRegularExpression arrowParam(R"(\s*=>)"), arrowAssignment("\\s*=" + arrow.pattern()),
-        type(R"(\s+\w)");
+    static const auto arrowParam = lookahead(R"(\s*=>)");
+    static const auto arrowAssignment = lookahead("\\s*=" + arrowPattern);
+    static const auto type = lookahead(R"(\s+\w)");
     if (starts(rest, arrowParam)) {
         parameters[v] = brackets.size();
         return "parameter";
@@ -491,14 +502,15 @@ QString Lexer::role(int pos, const QString &css, const QString &v) {
     return {};
 }
 
-void Lexer::token(int pos, int stop, const QString &raw, const Paint &paint, const Cancelled &cancelled) {
+void Lexer::token(int pos, int stop, const QString &raw, const Paint &paint, const Cancelled &cancelled,
+                  bool forward) {
     auto v = source.mid(pos, stop - pos);
     if (raw.startsWith('@')) {
         auto language = languageKey(raw.mid(1));
         if (raw == "@self") language = key;
         if (raw == "@body") language = bodyLanguage;
         if (raw == "@fence") {
-            language = languageKey(previous);
+            language = languageKey(bodyLanguage);
             if (!catalog().index.contains(language)) {
                 paint(pos, stop, "s");
                 return;
@@ -506,16 +518,17 @@ void Lexer::token(int pos, int stop, const QString &raw, const Paint &paint, con
         }
         if (recursion >= 8 || language.isEmpty() || (language == key && v.size() == length)) return;
         Lexer nested(v, language, recursion + 1);
-        // Re-lexed declaration prefixes still belong to the enclosing scope.
+        // Resolve nested lexers first, then assign roles once in the enclosing scope.
+        const bool inherit = !forward && (raw == "@self" || raw == "@fence");
         nested.advance(
             v.size(),
             [&](int a, int b, const QString &style) {
-                if (raw != "@self" && raw != "@fence")
+                if (!inherit)
                     paint(pos + a, pos + b, style);
-                else if (!style.startsWith('@'))
+                else
                     token(pos + a, pos + b, style, paint, cancelled);
             },
-            cancelled, raw == "@self" || raw == "@fence");
+            cancelled, forward || inherit);
         return;
     }
     if (key == "http" && raw == "l" && previous == ":" && bodyLanguage == "?")
