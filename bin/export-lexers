@@ -1,0 +1,217 @@
+#!/usr/bin/env -S PYTHONHASHSEED=0 /usr/bin/python -sP
+"""Refresh the bundled lexer data with Pygments 2.21.0. Not needed to build or run."""
+
+import builtins
+import inspect
+import json
+import re
+import struct
+import zlib
+from pathlib import Path
+
+from pygments.lexers import get_all_lexers, get_lexer_by_name
+from pygments.regexopt import regex_opt
+from pygments.token import STANDARD_TYPES, Comment, Text, Whitespace
+
+
+def style(action):
+    if callable(action):
+        closure = inspect.getclosurevars(action).nonlocals
+        if action.__name__ == "header_callback":
+            return ["na", "", "o", "", "l", ""]
+        if action.__name__ == "continuous_header_callback":
+            return ["", "l", ""]
+        if action.__name__ == "_handle_codeblock":
+            return ["sb", "sb", "", "ws", "", "ws", "@fence", "", "sb"]
+        if action.__name__ == "content_callback":
+            return "@body"
+        if action.__qualname__.startswith("bygroups."):
+            return [style(token) for token in closure["args"]]
+        if action.__qualname__.startswith("using."):
+            other = closure.get("_other")
+            return "@" + (other.aliases[0] if other and other.aliases else "self")
+        action = closure.get("token_class")
+    if action is Whitespace:
+        return "ws"
+    if action is Text:
+        return "text"
+    if action in Comment and action not in STANDARD_TYPES:
+        return "c"
+    return STANDARD_TYPES.get(action, "")
+
+
+def rules(lexer):
+    states = {}
+    for state, entries in getattr(lexer, "_tokens", {}).items():
+        rules = []
+        for match, action, change in entries:
+            pattern = match.__self__.pattern
+            # PCRE2 uses braced hex escapes and enables Unicode globally.
+            pattern = re.sub(
+                r"(?<!\\)\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))",
+                lambda m: r"\x{" + (m[1] or m[2]) + "}",
+                pattern,
+            )
+            pattern = pattern.replace("(?u)", "").replace("(?iu)", "(?i)")
+            flags = match.__self__.flags
+            options = "".join(
+                c
+                for c, f in zip(
+                    "imsx", [re.IGNORECASE, re.MULTILINE, re.DOTALL, re.VERBOSE]
+                )
+                if flags & f
+            )
+            if options:
+                pattern = "(?" + options + ")" + pattern
+            if isinstance(change, int):
+                change = ["#pop"] * -change
+            elif isinstance(change, str):
+                change = [change]
+            rules.append([pattern, style(action), *(change or [])])
+        states[state] = rules
+    return states
+
+
+def grammar(key, lexer):
+    states = rules(lexer)
+    # Pygments reclassifies these identifiers after lexing. Match them before ordinary names.
+    if key in ("c", "cpp", "php"):
+        if key == "php":
+            words = lexer._functions
+            name, token, boundary = "nx", "nb", r"(?![\w\\]|[^\x00-\x7f])"
+        else:
+            words = set().union(
+                lexer.stdlib_types,
+                lexer.c99_types,
+                lexer.c11_atomic_types,
+                lexer.linux_types,
+            )
+            name, token, boundary = "n", "kt", r"(?![\w$]|\\[uU])"
+        special = [regex_opt(sorted(words)) + boundary, token]
+        for entries in states.values():
+            for i, rule in enumerate(entries):
+                if rule[1] == name:
+                    entries.insert(i, special)
+                    break
+    if key == "csharp":
+        states["root"].insert(0, [r"(?m)^(\s*)(\[)(?=[A-Z][^\n]*\])", ["ws", "na"]])
+    if key == "http":
+        states["root"].extend(
+            [
+                [r"([A-Z]+)( +)(\S+)( *\r?\n)", ["nf", "", "nn", ""], "headers"],
+                [r"(?=[A-Za-z][\w-]*:(?!//))", "", "headers"],
+            ]
+        )
+    if key in ("console", "tcshcon"):
+        inner = lexer._innerLexerCls.aliases[0]
+        # Pygments matches prompts one line at a time.
+        prompt = lexer._ps1rgx.pattern.removesuffix(r"(.*\n?)")
+        prompt = prompt.replace(r"\s", r"[^\S\n]").replace("[^>]", r"[^\n>]")
+        # A trailing backslash keeps the next line in the same shell command.
+        command = r"((?:.*\\\n)*.*\n)"
+        states["root"] = [
+            ["(?m)" + prompt + command, ["gp", "@" + inner]],
+            [r".*\n", "go"],
+        ]
+    if key in ("json", "jsonld", "json-object"):
+        states["root"] = [
+            [r"\s+", ""],
+            [r"//[^\n]*|/\*[\s\S]*?(?:\*/|\z)", "c"],
+            [r'"(?:[^"\\]++|\\.)*+"(?=\s*:)', "nt"],
+            [r'"(?:[^"\\]++|\\.)*+"', "s"],
+            [r"true|false|null", "kc"],
+            [r"-?[0-9][0-9.eE+-]*", "mi"],
+            [r"[\[\]{},:]", "p"],
+        ]
+    if key in ("delphi", "portugol"):
+        if key == "portugol":
+            lexer = lexer.lexer
+        words = "|".join(sorted(map(re.escape, lexer.keywords)))
+        states["root"] = [
+            [r"\s+", ""],
+            [r"(?s)//[^\n]*|\{.*?\}|\(\*.*?\*\)", "c"],
+            [r"'(?:''|[^'])*'", "s"],
+            [r"(?i)\b(?:" + words + r")\b", "k"],
+            [r"\w*[a-zA-Z_]\w*", "n"],
+            [r"\d+(?:\.\d+)?", "mi"],
+            [r"[;:,.()\[\]]", "p"],
+            [r"\S", "o"],
+        ]
+    if key == "robotframework":
+        states["root"] = [
+            [r"(?m)^\*\*\*.*", "gh"],
+            [r"#.*", "c"],
+            [r"[$@&]\{[^}]*\}", "nv"],
+            [r"(?m)^\S.*", "nf"],
+            [r"\s+|\S+", ""],
+        ]
+    if key == "tnt":
+        states["root"] = [
+            [r"\d+", "mi"],
+            [r"[a-e]’*", "n"],
+            [r"[=+*~⊃∧∨]", "o"],
+            [r"\S", "p"],
+        ]
+    if key == "output":
+        states["root"] = [[r"(?s).+", "go"]]
+    return states
+
+
+# Use the underlying language for sessions and literate formats with procedural lexers.
+HOSTS = {
+    "make": "basemake",
+    "cfc": "cfs",
+    "dylan-console": "dylan",
+    "erb": "ruby",
+    "erl": "erlang",
+    "gap-console": "gap",
+    "gst": "gosu",
+    "iex": "elixir",
+    "rbcon": "ruby",
+    "jlcon": "julia",
+    "literate-agda": "agda",
+    "literate-cryptol": "cryptol",
+    "literate-haskell": "haskell",
+    "literate-idris": "idris",
+    "matlabsession": "matlab",
+    "nodejsrepl": "js",
+    "psql": "postgresql",
+    "psysh": "php",
+    "rconsole": "r",
+    "sqlite3": "sql",
+    "pycon": "py",
+}
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=True, separators=(",", ":")).encode()
+
+
+# Store individual qCompress streams so opening one file only loads its grammar.
+data = bytearray()
+index = {}
+aliases = sorted({a for _, names, _, _ in get_all_lexers(plugins=False) for a in names})
+for alias in aliases:
+    if alias in index:
+        continue
+    lexer = get_lexer_by_name(alias)
+    key = lexer.aliases[0]
+    states = grammar(key, lexer)
+    if key in HOSTS:
+        states = rules(get_lexer_by_name(HOSTS[key]))
+    elif not states:
+        # Composite lexers delegate to a host language. Keep its syntax rules.
+        host = getattr(lexer, "root_lexer", None) or getattr(
+            lexer, "_innerLexerCls", None
+        )
+        if isinstance(host, type):
+            host = host()
+        states = rules(host) or rules(getattr(lexer, "language_lexer", None))
+    payload = encode(states)
+    compressed = struct.pack(">I", len(payload)) + zlib.compress(payload, 6)
+    for name in lexer.aliases:
+        index[name] = [key, len(data), len(compressed)]
+    data.extend(compressed)
+types = [k for k, v in vars(builtins).items() if isinstance(v, type)]
+path = Path(__file__).resolve().parents[1] / "src/lexers/grammars.dat"
+path.write_bytes(encode([index, sorted(types)]) + b"\n" + data)

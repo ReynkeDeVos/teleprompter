@@ -26,7 +26,7 @@ The app runs on the lecturer’s own Omarchy desktop. Open a local Markdown file
 
 ## Stack
 
-Qt Quick provides the native desktop window and controls. Qt WebEngine displays the document. System Python runs markdown-it-py and Pygments for Markdown and syntax highlighting.
+Qt Quick provides the native desktop window and controls. Qt WebEngine displays the document. C++ worker threads render Markdown with MD4C and highlight code with PCRE2 and bundled Pygments rules.
 
 ## Evidence on Hand
 

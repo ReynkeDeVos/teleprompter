@@ -94,16 +94,16 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
 .o,::highlight(o) { color: var(--syntax-operator, var(--soft)) }
 .p,::highlight(p) { color: var(--syntax-punctuation, var(--soft)) }
 .c,::highlight(c) { color: var(--syntax-comment, color-mix(in srgb, var(--foreground) 68%, var(--background))); font-style: italic }
-.bc-heading,::highlight(bc-heading) { color: light-dark(#087140,#36cd85); font-weight: bold }
-.bc-alert,::highlight(bc-alert) { color: light-dark(#bd290c,#ff7158) }
-.bc-question,::highlight(bc-question) { color: light-dark(#0a629d,#61b6f0) }
-.bc-strike,::highlight(bc-strike) { color: var(--soft); text-decoration: line-through }
-.bc-todo,::highlight(bc-todo) { color: light-dark(#994800,#ffa533) }
-.bc-highlight,::highlight(bc-highlight) { color: light-dark(#3c701e,#a5d682) }
-.bc-bug,::highlight(bc-bug) { color: light-dark(#a20a55,#ff74b9); text-decoration: underline; font-weight: bold; background: #fda7df20 }
-.bc-hack,::highlight(bc-hack) { color: light-dark(#6f3485,#ce98ee); font-style: italic; font-weight: bold; background: #9b59b620 }
-.bc-fix,::highlight(bc-fix) { color: light-dark(#a21850,#fd8bb4); font-weight: bold; background: #fd79a820 }
-/* VS Code Light and Dark 2026 workbench and TextMate colors, mapped to Pygments tokens. */
+.bc-heading,::highlight(bc-heading) { color: light-dark(#087140,#18b566); font-weight: bold }
+.bc-alert,::highlight(bc-alert) { color: light-dark(#bd290c,#ff2d00) }
+.bc-question,::highlight(bc-question) { color: light-dark(#0a629d,#3498db) }
+.bc-strike,::highlight(bc-strike) { color: light-dark(var(--soft),#474747); text-decoration: line-through }
+.bc-todo,::highlight(bc-todo) { color: light-dark(#994800,#ff8c00) }
+.bc-highlight,::highlight(bc-highlight) { color: light-dark(#3c701e,#98c379) }
+.bc-bug,::highlight(bc-bug) { color: light-dark(#a20a55,#e84393); text-decoration: underline; font-weight: bold; background: #fda7df20 }
+.bc-hack,::highlight(bc-hack) { color: light-dark(#6f3485,#9b59b6); font-style: italic; font-weight: bold; background: #9b59b620 }
+.bc-fix,::highlight(bc-fix) { color: light-dark(#a21850,#fd79a8); font-weight: bold; background: #fd79a820 }
+/* VS Code Light and Dark 2026 workbench and TextMate colors, mapped to the reader’s token classes. */
 :root.vscode {
     --panel: light-dark(#ececec, #242526);
     --line: light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 18%));

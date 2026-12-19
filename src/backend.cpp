@@ -11,7 +11,8 @@
 
 Backend::Backend() {
     m_formatted = QSettings().value("formatPreview", false).toBool();
-    m_timeout.setSingleShot(true);
+    m_previewPool.setMaxThreadCount(2);
+    m_colorPool.setMaxThreadCount(1);
     m_files.setReadOnly(true);
     m_files.setFilter(QDir::AllDirs | QDir::Files | QDir::NoDotAndDotDot);
     m_files.setNameFilterDisables(false);
@@ -232,18 +233,11 @@ void Backend::load() {
         m_pageUrl.clear();
         emit pageUrlChanged();
     }
-    ++m_request;
-    m_timeout.stop();
-    if (m_busy) {
-        // Do not queue a fresh tab behind an obsolete Markdown parse.
-        auto *obsolete = m_renderer;
-        m_renderer = nullptr;
-        obsolete->kill();
-    } else if (m_renderer) {
-        m_renderer->write("null\n"); // Cancel background work even on cache hits.
-    }
+    const int request = ++m_request;
+    ++m_colorRequest;
+    m_previewPool.clear();
+    m_colorPool.clear();
     m_busy = false;
-    m_source.clear();
     m_error.clear();
     if (m_path.isEmpty()) {
         emit contentChanged();
@@ -278,75 +272,51 @@ void Backend::load() {
         emit contentChanged();
         return;
     }
-    m_source = bytes;
     m_busy = true;
-    startRenderer();
-    const QJsonObject request{{"id", m_request}, {"source", QString::fromUtf8(bytes)},
-                              {"ext", QFileInfo(file).suffix().toLower()}, {"format", m_formatted}};
-    m_renderer->write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
-    m_timeout.start(60000);
+    const auto ext = QFileInfo(file).suffix().toLower();
+    m_previewPool.start([this, request, bytes, ext, format = m_formatted] {
+        QDeadlineTimer deadline(60000);
+        const auto cancelled = [&] { return request != m_request || deadline.hasExpired(); };
+        const auto source = QString::fromUtf8(bytes);
+        auto publish = [&](QString html, bool finished, bool changed) {
+            QMetaObject::invokeMethod(this, [this, request, bytes, html, finished, changed] {
+                if (request != m_request) return;
+                m_busy = false;
+                if (html.isNull()) {
+                    if (changed) m_error = "Preview failed.";
+                } else {
+                    m_html = html;
+                    if (finished) m_previews.insert(m_path, new Preview{bytes, html}, bytes.size() + 2 * html.size());
+                }
+                if (changed) emit contentChanged();
+            }, Qt::QueuedConnection);
+        };
+        const auto html = Render::preview(source, ext, false, cancelled);
+        publish(deadline.hasExpired() ? QString() : html, !format, true);
+        if (!format || html.isNull() || cancelled()) return;
+        const auto formatted = Render::preview(source, ext, true, cancelled);
+        if (!cancelled() && !formatted.isNull()) publish(formatted, true, formatted != html);
+    });
     emit contentChanged();
 }
 
 Backend::~Backend() {
-    if (!m_renderer) return;
-    m_renderer->disconnect(this);
-    m_renderer->kill();
-    m_renderer->waitForFinished();
-}
-
-void Backend::startRenderer() {
-    if (m_renderer) return;
-    QFile renderer(":/render.py");
-    if (!renderer.open(QIODevice::ReadOnly)) qFatal("Missing embedded renderer");
-    auto *job = m_renderer = new QProcess(this);
-    connect(&m_timeout, &QTimer::timeout, job, &QProcess::kill);
-    connect(job, &QProcess::readyReadStandardOutput, this, [this, job] {
-        if (job == m_renderer) readPreview();
-    });
-    auto failed = [this, job] {
-        job->deleteLater();
-        if (job != m_renderer) return;
-        m_timeout.stop();
-        qWarning().noquote() << job->errorString() << job->readAllStandardError();
-        m_renderer = nullptr;
-        if (!m_busy) return; // A readable preview survives a failed background task.
-        m_busy = false;
-        m_error = "Preview failed. Check Python, markdown-it-py and Pygments.";
-        emit contentChanged();
-    };
-    connect(job, &QProcess::finished, this, failed);
-    connect(job, &QProcess::errorOccurred, this, [failed](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) failed();
-    });
-    job->setWorkingDirectory("/");
-    job->start("/usr/bin/python", {"-I", "-c", QString::fromUtf8(renderer.readAll()), "--worker"});
+    ++m_request;
+    ++m_colorRequest;
+    m_previewPool.waitForDone();
+    m_colorPool.waitForDone();
 }
 
 void Backend::highlight(const QString &request) {
     if (m_busy || m_html.isEmpty()) return;
-    startRenderer();
-    m_renderer->write(request.toUtf8() + '\n');
-}
-
-void Backend::readPreview() {
-    while (m_renderer && m_renderer->canReadLine()) {
-        const auto line = m_renderer->readLine();
-        if (line.startsWith('[')) {
-            emit colorsReady(QString::fromUtf8(line));
-            continue;
-        }
-        const auto reply = QJsonDocument::fromJson(line).object();
-        if (reply["id"].toInt() != m_request) continue;
-        m_timeout.stop();
-        m_busy = false;
-        const bool finished = reply.contains("formatted");
-        const auto html = reply[finished ? "formatted" : "html"].toString();
-        if (!finished || !html.isEmpty()) m_html = html;
-        if (!m_formatted || finished)
-            m_previews.insert(m_path, new Preview{m_source, m_html}, m_source.size() + 2 * m_html.size());
-        if (!finished || !html.isEmpty()) emit contentChanged();
-    }
+    const int id = ++m_colorRequest;
+    m_colorPool.start([this, id, request] {
+        // Even a superseded request can carry a block sent only once by the reader.
+        m_viewport.highlight(QJsonDocument::fromJson(request.toUtf8()).object(), [&](QJsonArray reply) {
+            if (id == m_colorRequest)
+                emit colorsReady(QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact)));
+        }, [&] { return id != m_colorRequest; });
+    });
 }
 
 static void unsubscribe(Backend *backend, const QString &path) {

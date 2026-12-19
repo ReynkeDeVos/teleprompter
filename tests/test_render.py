@@ -1,16 +1,46 @@
 import json
 import re
-import runpy
 import subprocess
+import tempfile
 import unittest
 from html import unescape
 from pathlib import Path
-from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[1] / "src/render.py"
-renderer = runpy.run_path(str(SCRIPT))
-render = renderer["render"]
-ranges = renderer["ranges"]
+RENDERER = Path.cwd() / "renderer_tests"
+
+
+def invoke(request, **kwargs):
+    output = subprocess.check_output(
+        [RENDERER],
+        input=json.dumps(request) + "\n",
+        encoding="utf-8",
+        timeout=10,
+        **kwargs,
+    )
+    return list(map(json.loads, output.splitlines()))
+
+
+def render(source, ext, formatting=False, **kwargs):
+    return invoke({"source": source, "ext": ext, "format": formatting}, **kwargs)[0][0]
+
+
+def ranges(source, lang):
+    # Use the same chunk boundaries as the reader.
+    chunks = 0
+    start = 0
+    while start < len(source):
+        end = start + 4096
+        if end < len(source):
+            end = source.rfind("\n", start + 2048, end) + 1 or end
+        start = end
+        chunks += 1
+    request = {
+        "page": 1,
+        "window": [0, chunks],
+        "blocks": [[0, lang, source]],
+        "sections": [[0, 0, chunks]],
+    }
+    return iter(invoke(request)[-1][3])
 
 
 def text(html):
@@ -45,6 +75,18 @@ class RendererTests(unittest.TestCase):
             self.assertIn('class="kc">-s</span>', html)
             self.assertEqual(next(ranges(source, lang)).count("nf command"), 2)
         self.assertIn('class="bc-alert"', render("# ! Demo", "bash"))
+
+    def test_console_output_and_prompts_stay_on_their_lines(self):
+        source = "output\n\n$ echo ok\nok\n"
+        html = render(source, "console")
+        self.assertIn(
+            '<span class="go">output\n</span><span class="go">\n</span>', html
+        )
+        self.assertIn('<span class="gp">$ </span>', html)
+        self.assertEqual(next(ranges(source, "console"))[:6], ["go", 0, 8, "gp", 8, 10])
+        continued = "$ curl \\\n  --version\n"
+        self.assertIn('class="kc">--version</span>', render(continued, "console"))
+        self.assertIn("kc", next(ranges(continued, "console")))
 
     def test_shell_command_positions(self):
         source = 'if test -f x; then ls; fi\nfor x in a b; do cat "$x"; done\necho "$(curl -s x)"\nFOO=1 make build'
@@ -375,6 +417,86 @@ class RendererTests(unittest.TestCase):
         self.assertNotRegex(html, r"<script|<img")
         self.assertIn("&lt;img&gt;", html)
 
+    def test_long_tokens_do_not_swallow_following_code(self):
+        for lang, token, style in [
+            ("js", '"' + "a" * 2000 + '"', "s"),
+            ("cs", '@"' + "a" * 2000 + '"', "s"),
+            ("c", "/*" + "long comment content\n" * 100 + "*/", "c"),
+            ("cpp", "/*" + "long comment content\n" * 100 + "*/", "c"),
+        ]:
+            with self.subTest(lang=lang):
+                source = token + ";\nint x = 42;"
+                html = render(source, lang)
+                self.assertEqual(text(html), source)
+                self.assertNotIn('class="err"', html)
+                self.assertIn('class="mi">42</span>', html)
+                runs = next(ranges(source, lang))
+                self.assertEqual(runs[:3], [style, 0, len(token)])
+                self.assertIn("mi", runs)
+        first, last = ranges('"' + "a" * 6000 + '"; let x = 42;', "js")
+        self.assertEqual(first, ["s", 0, 4096])
+        self.assertEqual(last[:3], ["s", 0, 1906])
+        self.assertIn("mi", last)
+
+    def test_fenced_tabs_survive_copy_and_formatting(self):
+        snippet = "\t\n\tif ready:\n\t\tprint(1)\n\t  \n"
+        source = "```py\n" + snippet + "```"
+        self.assertEqual(text(render(source, "md")), snippet + "\n")
+        with tempfile.TemporaryDirectory() as folder:
+            tool = Path(folder) / "ruff"
+            tool.write_text('#!/bin/sh\n/bin/cat > "$PATH/input"\n')
+            tool.chmod(0o700)
+            render(source, "md", True, env={"PATH": folder})
+            self.assertEqual((Path(folder) / "input").read_text(), snippet)
+
+    def test_escaped_pipes_in_table_code(self):
+        html = render("outside `a\\|b`\n\n| title |\n|---|\n| `a\\|b` |", "md")
+        self.assertIn("<code>a\\|b</code>", html)
+        self.assertIn("<td><code>a|b</code></td>", html)
+
+    def test_table_after_paragraph_keeps_code_blocks_literal(self):
+        table = "| A | B |\n|:---|---:|\n| 1 | 2 |\n"
+        source = f"Intro\n{table}\n```text\nIntro\n{table}```\n\nNext\n{table}"
+        html = render(source, "md")
+        self.assertEqual(html.count("<table>"), 2)
+        self.assertIn("<p>Intro</p>\n<table>", html)
+        self.assertIn('<td style="text-align:right">2</td>', html)
+        self.assertIn(f"<pre><code>Intro\n{table}</code></pre>", html)
+        self.assertNotIn("<table>", render("Intro\n| A | B |\n|---|\n", "md"))
+        self.assertNotIn("<table>", render("Intro\nA | B\n---|---**text**", "md"))
+        self.assertIn("<td>---</td>", render("Intro\nA | B\n---|---\n---|---", "md"))
+
+    def test_multiline_code_in_chapter_title(self):
+        html = render("Run `cmd\n  --help`\n---\n", "md")
+        self.assertIn("<h2>Run <code>cmd   --help</code></h2>", html)
+
+    def test_code_after_tight_list_text(self):
+        html = render("- Demo\n  ```text\n  value\n  ```", "md")
+        self.assertIn("<li>Demo<pre><code>value\n</code></pre>", html)
+
+    def test_standard_types_and_builtins_match_whole_names(self):
+        for lang in ("c", "cpp"):
+            html = render("size_t n; wchar_t a; uint64_t b; size_t_extra = 1;", lang)
+            for name in ("size_t", "wchar_t", "uint64_t"):
+                self.assertIn(f'class="kt">{name}</span>', html)
+            self.assertIn('class="n">size_t_extra</span>', html)
+        self.assertIn('class="nb">strlen</span>', render("<?php strlen($x);", "php"))
+
+    def test_yaml_indent_ends_scalars_and_resumes_mapping_keys(self):
+        source = (
+            "name: demo\non: push\njobs:\n  - name: test\n    run: |\n"
+            "      example: inside\n    next: value\nlast: ok\n"
+        )
+        for lang in ("yaml", "yml"):
+            html = render(source, lang)
+            self.assertEqual(text(html), source)
+            self.assertEqual(
+                re.findall(r'class="nt">([^<]+)', html),
+                ["name", "on", "jobs", "name", "run", "next", "last"],
+            )
+            self.assertIn('class="nc">example: inside</span>', html)
+            self.assertEqual(next(ranges(source, lang)).count("nt"), 7)
+
     def test_multiline_ranges_and_utf16_offsets(self):
         source = "/* ! " + "x" * 9000 + ' */\nlet x = "😀";'
         first, middle, last = ranges(source, "js")
@@ -390,22 +512,26 @@ class RendererTests(unittest.TestCase):
 
     def test_csharp_fences_share_one_process_and_fallback_per_snippet(self):
         source = "```cs\nx\n```\n```csharp\ny\n```\n```cs\na\x03b\n```"
-        with patch("subprocess.run") as run:
-            run.side_effect = [
-                FileNotFoundError(),
-                subprocess.CompletedProcess([], 1, "formatted\n\x03\x03"),
-            ]
-            html = render(source, "mdx", True)
-        self.assertEqual(run.call_count, 2)
-        self.assertEqual(run.call_args.args[0], ["csharpier", "pipe-files"])
-        self.assertEqual(
-            run.call_args.kwargs["input"], "/s0.cs\x03x\n\x03/s1.cs\x03y\n\x03"
-        )
+        with tempfile.TemporaryDirectory() as folder:
+            tool = Path(folder) / "csharpier"
+            tool.write_text(
+                "#!/bin/sh\n"
+                'echo "$@" >> "$PATH/args"\n'
+                '/bin/cat >> "$PATH/input"\n'
+                "printf 'formatted\\n\\003\\003'\nexit 1\n"
+            )
+            tool.chmod(0o700)
+            html = render(source, "mdx", True, env={"PATH": folder})
+            self.assertEqual((Path(folder) / "args").read_text(), "pipe-files\n")
+            self.assertEqual(
+                (Path(folder) / "input").read_text(),
+                "/s0.cs\x03x\n\x03/s1.cs\x03y\n\x03",
+            )
         self.assertIn("formatted", text(html))
         self.assertIn("y", text(html))
         self.assertIn("a\x03b", text(html))
 
-    def test_worker_corrects_distant_jump_using_full_lexer_state(self):
+    def test_viewport_corrects_distant_jump_using_full_lexer_state(self):
         source = "/* ! start\n" + "let x = 1;\n" * 1400 + "*/"
         request = {
             "page": 7,
@@ -413,28 +539,68 @@ class RendererTests(unittest.TestCase):
             "blocks": [[0, "js", source]],
             "sections": [[0, 2, 3]],
         }
-        output = subprocess.check_output(
-            ["/usr/bin/python", "-I", "-c", SCRIPT.read_text(), "--worker"],
-            input=json.dumps(request) + "\n",
-            encoding="utf-8",
-            timeout=10,
-        )
-        local, exact = map(json.loads, output.splitlines())
+        local, exact = invoke(request)
         self.assertEqual(local[:3], [7, 2, 3])
         self.assertIn("mi", local[3][0])
         self.assertEqual(exact, [7, 2, 3, [list(ranges(source, "js"))[2]]])
         self.assertEqual(exact[3][0][0], "bc-alert")
 
     def test_isolated_stdin_to_fragment(self):
-        html = subprocess.check_output(
-            ["/usr/bin/python", "-I", "-c", SCRIPT.read_text(), "json"],
-            input='{"Hello 👋":"<b>"}',
-            encoding="utf-8",
-        )
+        html = render('{"Hello 👋":"<b>"}', "json")
         self.assertTrue(html.startswith('<pre data-lang="json"><code>'))
         self.assertIn('class="nt"', html)
         self.assertNotIn("<b>", html)
         self.assertEqual(text(html), '{"Hello 👋":"<b>"}')
+
+    def test_markdown_preserves_literal_text_and_incomplete_examples(self):
+        html = render("~keep~ ~~remove~~ ![**alt**](file:///img) [x](file:///a)", "md")
+        self.assertEqual(html, "<p>~keep~ <s>remove</s> **alt** [x](file:///a)</p>\n")
+        self.assertEqual(text(render("```py\nprint(42)", "md")), "print(42)\n")
+        self.assertEqual(text(render("```py\nprint(42)\n```", "md")), "print(42)\n\n")
+        nested = render("````markdown\n```python\n# ? why\n```\n````", "md")
+        self.assertIn('class="bc-question"', nested)
+
+    def test_nested_markdown_resolves_inner_lexers_before_styling(self):
+        for snippet, style, value in [
+            ("```python title\nprint(1)\n```", "nb", "print"),
+            ("```cs\nvoid Run() {}\n```", "k", "void"),
+            ("```html\n<script>const x = 1;</script>\n```", "k", "const"),
+            (
+                '```http\nPOST /api HTTP/1.1\nContent-Type: application/json\n\n{"a": 42}\n```',
+                "mi",
+                "42",
+            ),
+            (
+                "```http\nHTTP/1.1 200 OK\ncontent-type: text/html; charset=utf-8\n\n<b>Hi</b>\n```",
+                "nt",
+                "b",
+            ),
+            ("```console\n$ echo hi\n```", "nb", "echo"),
+            ("- - **nested**", "gs", "**nested**"),
+        ]:
+            with self.subTest(snippet=snippet):
+                html = render(f"````markdown\n{snippet}\n````", "md")
+                self.assertIn(f'<span class="{style}">{value}</span>', html)
+                runs = next(ranges(snippet + "\n", "md"))
+                start = snippet.index(value)
+                self.assertIn(
+                    (style, start, start + len(value)),
+                    zip(runs[::3], runs[1::3], runs[2::3]),
+                )
+
+    def test_clipped_attribute_resumes_without_empty_highlights(self):
+        source = '[Route("api/[controller]"\nint x = 1;\n'
+        html = render(source, "cs")
+        self.assertNotIn('class=""', html)
+        self.assertIn('\n<span class="kt">int</span>', html)
+        self.assertNotIn("", next(ranges(source, "cs")))
+
+    def test_viewport_merges_adjacent_tokens_across_unicode_offsets(self):
+        source = 'def f(x: str) -> str: return "😀"'
+        runs = next(ranges(source, "py"))
+        index = runs.index("o plain")
+        self.assertEqual(runs[index + 1 : index + 3], [14, 16])
+        self.assertEqual(runs[-1], len(source) + 1)
 
     def test_offline_markdown(self):
         html = render(
@@ -465,6 +631,8 @@ class RendererTests(unittest.TestCase):
         self.assertIn('href="http://localhost:5000/a?b=1&amp;c=2#x"', html)
         self.assertIn("<strong>Demo</strong></a>", html)
         self.assertIn('href="https://example.com"', html)
+        quoted = render('[query](https://example.com/?q=%3A"one")', "md")
+        self.assertIn('href="https://example.com/?q=%3A%22one%22"', quoted)
 
     def test_only_real_comments_get_tags(self):
         for lang, mark in [
@@ -556,18 +724,26 @@ class RendererTests(unittest.TestCase):
 
     def test_formatting_opt_in_and_fallback(self):
         source = "x=1"
-        with patch("subprocess.run") as run:
-            self.assertEqual(text(render(source, "py")), source)
-            run.assert_not_called()
-            for error in [
-                FileNotFoundError(),
-                subprocess.TimeoutExpired("ruff", 4),
-                subprocess.CalledProcessError(1, "ruff"),
-            ]:
-                run.side_effect = error
-                self.assertEqual(text(render(source, "py", True)), source)
-                self.assertEqual(run.call_args.kwargs["cwd"], "/")
-                self.assertIn("--isolated", run.call_args.args[0])
+        with tempfile.TemporaryDirectory() as folder:
+            env = {"PATH": folder}
+            tool = Path(folder) / "ruff"
+            self.assertEqual(text(render(source, "py", True, env=env)), source)
+            for action in ["echo bad; exit 1", "exec /bin/sleep 6", "echo 'x = 1'"]:
+                tool.write_text(
+                    '#!/bin/sh\necho "$PWD $@" > "$PATH/args"\n' + action + "\n"
+                )
+                tool.chmod(0o700)
+                if action.startswith("echo 'x"):
+                    expected = "x = 1\n"
+                else:
+                    expected = source
+                self.assertEqual(text(render(source, "py", True, env=env)), expected)
+                self.assertEqual(
+                    (Path(folder) / "args").read_text(), "/ format --isolated -\n"
+                )
+            (Path(folder) / "args").unlink()
+            self.assertEqual(text(render(source, "py", env=env)), source)
+            self.assertFalse((Path(folder) / "args").exists())
 
 
 if __name__ == "__main__":

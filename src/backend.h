@@ -4,11 +4,14 @@
 #include <QDBusMessage>
 #include <QFileSystemModel>
 #include <QFileSystemWatcher>
-#include <QProcess>
 #include <QSet>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QWebEngineUrlRequestInterceptor>
+#include <atomic>
+
+#include "render.h"
 
 class Backend : public QWebEngineUrlRequestInterceptor {
     Q_OBJECT
@@ -84,8 +87,6 @@ private:
     void saveSession() const;
     void rememberTab(const QString &path, const QString &root);
     void load();
-    void startRenderer();
-    void readPreview();
     QVariantMap m_positions;
     QHash<QString, double> m_htmlScroll;
     QHash<QString, int> m_zoom;
@@ -97,10 +98,9 @@ private:
     QFileSystemModel m_files;
     QFileSystemWatcher m_watch;
     QTimer m_debounce;
-    QProcess *m_renderer = nullptr;
-    QTimer m_timeout;
-    QByteArray m_source;
-    int m_request = 0;
+    QThreadPool m_previewPool, m_colorPool;
+    Render::Viewport m_viewport;
+    std::atomic<int> m_request = 0, m_colorRequest = 0;
     bool m_busy = false;
     QString m_path, m_html, m_error;
     QUrl m_pageUrl;
