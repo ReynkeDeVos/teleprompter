@@ -9,6 +9,8 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(Renderer REQUIRED IMPORTED_TARGET libpcre2-16 md4c>=0.6)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus WebEngineQuick Test)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
@@ -18,7 +20,7 @@ list(REMOVE_ITEM teleprompter_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(teleprompter_core STATIC ${teleprompter_sources})
 target_include_directories(teleprompter_core PUBLIC src)
 target_link_libraries(teleprompter_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::WebEngineQuick)
+  PkgConfig::Renderer Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::WebEngineQuick)
 target_compile_options(teleprompter_core PUBLIC -Wall -Wextra)
 
 add_executable(teleprompter src/main.cpp src/resources.qrc)
@@ -31,6 +33,11 @@ target_link_libraries(teleprompter_tests PRIVATE teleprompter_core Qt6::Test)
 add_test(NAME teleprompter_tests COMMAND teleprompter_tests)
 set_tests_properties(teleprompter_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu")
 
+add_executable(renderer_tests tests/renderer.cpp src/resources.qrc)
+target_link_libraries(renderer_tests PRIVATE teleprompter_core)
+target_link_options(renderer_tests PRIVATE LINKER:--as-needed)
+add_test(NAME renderer COMMAND /usr/bin/python -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests)
+
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
 include(GNUInstallDirs)
@@ -38,6 +45,6 @@ install(TARGETS teleprompter RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/teleprompter.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/teleprompter.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/teleprompter)
+install(FILES src/lexers/LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/teleprompter RENAME Pygments.txt)
 install(DIRECTORY examples DESTINATION ${CMAKE_INSTALL_DATADIR}/teleprompter)
-add_test(NAME renderer COMMAND /usr/bin/python -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests)
 install(FILES src/material/LICENSE.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/teleprompter RENAME Material-Icon-Theme.txt)

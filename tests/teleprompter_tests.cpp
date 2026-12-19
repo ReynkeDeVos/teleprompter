@@ -618,7 +618,8 @@ private slots:
                       "# Lecture\n\n[Reference](https://example.com) [Docs](https://example.org/docs)\n\n"
                       "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
                       "```http\nOPTIONS /posts\nOrigin: https://example.com\n```\n\n"
-                      "```bash\n# ! Demo\ncurl \"$HOST\"\n```\n\n"
+                      "```bash\n# ! Demo\n# # Topic\n# ? Why\n# // Old\n# TODO: Read\n# * Key\n"
+                      "# BUG: Issue\n# HACK: Workaround\n# FIXME: Fix\ncurl \"$HOST\"\n```\n\n"
                       "```cs\n// Demo\nusing BlogApi.Dtos.Posts;\n[Fact]\nvoid Check() {\n"
                       "var results = new List<ValidationResult>();\nValidate(all: true);\n"
                       "app.Run(ctx => Task.FromResult(ctx));\n}\n```\n\n"
@@ -1003,6 +1004,15 @@ private slots:
             check("[data-lang=cs] .parameter", 0x953800, 0xffa657);
             check("[data-lang=cs] .type-name", 0x267f99, 0x4ec9b0);
             check("[data-lang=cs] .nf", 0x8250df, 0xd2a8ff);
+            check(" .bc-heading", 0x087140, 0x18b566);
+            check(" .bc-alert", 0xbd290c, 0xff2d00);
+            check(" .bc-question", 0x0a629d, 0x3498db);
+            check(" .bc-strike", 0x474747, 0x474747);
+            check(" .bc-todo", 0x994800, 0xff8c00);
+            check(" .bc-highlight", 0x3c701e, 0x98c379);
+            check(" .bc-bug", 0xa20a55, 0xe84393);
+            check(" .bc-hack", 0x6f3485, 0x9b59b6);
+            check(" .bc-fix", 0xa21850, 0xfd79a8);
             check("[data-lang=bash] .command", 0x953800, 0xffa657);
             check("[data-lang=js] .constant", 0x0550ae, 0x79c0ff);
             check("[data-lang=js] .bracket0 + .n", 0x0550ae, 0x79c0ff);
@@ -1022,7 +1032,6 @@ private slots:
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).backgroundColor === 'rgb(206, 206, 206)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .na')).color === 'rgb(5, 80, 174)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .c')).color === 'rgb(110, 119, 129)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.bc-alert')).color === 'rgb(189, 41, 12)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre')).borderLeftColor === 'rgb(226, 226, 229)')"), 1.);
         QCOMPARE(measure(page, "parseFloat(getComputedStyle(document.querySelector('pre')).borderLeftWidth)"), 1.);
         const auto row = tree->mapToScene({60., 51.}).toPoint();
@@ -1047,7 +1056,6 @@ private slots:
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote code')).backgroundColor === 'rgb(38, 38, 38)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .na')).color === 'rgb(121, 192, 255)')"), 1.);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('pre .c')).color === 'rgb(139, 148, 158)')"), 1.);
-        QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('.bc-alert')).color === 'rgb(255, 113, 88)')"), 1.);
         checkSyntax(true);
         QCOMPARE(measure(page, "Number(getComputedStyle(document.querySelector('blockquote')).borderLeftColor === 'rgb(42, 43, 44)')"), 1.);
         QCOMPARE(measure(page, "parseFloat(getComputedStyle(document.querySelector('blockquote')).borderLeftWidth)"), 5.);

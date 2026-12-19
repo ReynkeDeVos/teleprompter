@@ -123,7 +123,7 @@ void applySyntaxColors(QHash<QString, QColor> &colors, const QString &folder, co
                 scopes.insert(key.trimmed(), foreground);
     }
 
-    // Pygments identifies token kinds, but has no language server or TextMate scope stack.
+    // The lexer identifies token kinds without a language server or TextMate scope stack.
     const auto semantic = theme.value("semanticTokenColors").toObject();
     auto token = [&](const QString &role, QString scope) {
         const auto value = semantic.value(role);

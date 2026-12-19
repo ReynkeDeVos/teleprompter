@@ -67,7 +67,7 @@ Do:
 Components (11): Toolbar., Tabs and tree., Search., Settings and fonts., Help., Code and notes., Zoom controls, Active file tab, Selected file, Find in document, Lecture note
 Map: src/theme.cpp
 Map: src/Main.qml
-Map: src/render.py
+Map: src/highlight.cpp
 Map: src/reader.html
 Map: src/FontPicker.qml
 Full: .impeccable/design-full.md (read a section when you need its detail)

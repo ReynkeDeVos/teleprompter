@@ -78,7 +78,7 @@ Use the page and text pair for reading. The sidebar color carries the file tree 
 
 **The Teaching Cue Rule.** Keep the tag visible so the lecturer can recognize a question or warning even when syntax uses a similar color.
 
-[The renderer](src/render.py) recognizes nine groups inside comments. [The reader stylesheet](src/reader.html) gives questions, alerts and reminders their own light and dark colors. For example, `# ?` introduces a question and `# !` flags a warning. A Markdown fence and a standalone file can use different syntax colors while keeping the same cues.
+[The renderer](src/highlight.cpp) recognizes nine groups inside comments. [The reader stylesheet](src/reader.html) gives questions, alerts and reminders their own light and dark colors. For example, `# ?` introduces a question and `# !` flags a warning. A Markdown fence and a standalone file can use different syntax colors while keeping the same cues.
 
 ## Typography
 

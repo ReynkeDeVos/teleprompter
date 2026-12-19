@@ -4,12 +4,12 @@ Teleprompter is a read-only Markdown and source code viewer for live coding on O
 
 ## Installation
 
-You need CMake 3.21 or later, a C++17 compiler, Qt 6.9 or later with Quick, SVG, WebEngine and D-Bus, a desktop portal, and system Python with markdown-it-py and Pygments.
+You need CMake 3.21 or later, a C++17 compiler, Qt 6.9 or later with Quick, SVG, WebEngine and D-Bus, a desktop portal, MD4C 0.6 or later and PCRE2. The renderer tests also use Python 3 with its standard library.
 
 On Arch Linux, install the dependencies with pacman.
 
 ```sh
-sudo pacman -S --needed base-devel cmake qt6-declarative qt6-webengine qt6-svg qt6-wayland xdg-desktop-portal python-markdown-it-py python-pygments
+sudo pacman -S --needed base-devel cmake qt6-declarative qt6-webengine qt6-svg qt6-wayland xdg-desktop-portal md4c pcre2 python
 ```
 
 From the repository root, build and test the app, try the sample lesson, then install it for your user account.
@@ -76,7 +76,7 @@ Click the sliders in the top right. Hover over a theme or font, or use the arrow
 
 Teleprompter looks for the color variant named in Omarchy’s `vscode.json` in locally installed VS Code, Insiders, VSCodium or Cursor extensions. It falls back to Omarchy’s generated VS Code theme or its template with the current palette. It adjusts low-contrast syntax colors toward the text color. It never installs or runs extensions.
 
-**VS Code · Dark 2026** and **VS Code · Light 2026** use the editor colors from VS Code 1.151, including inherited syntax colors and three levels of bracket colors. The same rules apply to Markdown code blocks and standalone files. Better Comments Next tags keep their own colors. Teleprompter uses Pygments and the surrounding code to identify names. Parameters, types and other symbols that VS Code resolves through a language server can look different, especially in short snippets.
+**VS Code · Dark 2026** and **VS Code · Light 2026** use the editor colors from VS Code 1.151, including inherited syntax colors and three levels of bracket colors. The same rules apply to Markdown code blocks and standalone files. Dark themes use the default Better Comments Next tag colors. Light themes adjust them for contrast. Teleprompter uses bundled [Pygments syntax rules](src/lexers/LICENSE) and the surrounding code to identify names. Some session and template formats use the underlying language’s colors. Parameters, types and other symbols that VS Code resolves through a language server can look different, especially in short snippets.
 
 File tree icons come from Material Icon Theme 5.41.0 ([license](src/material/LICENSE.txt)).
 

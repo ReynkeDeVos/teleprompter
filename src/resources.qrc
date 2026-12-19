@@ -2,7 +2,7 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="teleprompter.svg">../share/teleprompter.svg</file>
-        <file>render.py</file>
+        <file>lexers/grammars.dat</file>
         <file>reader.html</file>
         <file>reader.js</file>
         <file>FontPicker.qml</file>
