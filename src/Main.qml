@@ -67,6 +67,7 @@ ApplicationWindow {
         property int chapterWidth: 0
     }
     property bool drawer: false
+    onOverlayTreeChanged: if (!overlayTree) drawer = false
     function toggleTree() {
         if (overlayTree) drawer = !drawer
         else prefs.sidebar = !prefs.sidebar
@@ -165,7 +166,9 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+R"; onActivated: backend.reload() }
     Shortcut { sequences: ["?", "F1"]; onActivated: help.open() }
     Shortcut { sequences: ["Ctrl+Q", "Q"]; onActivated: win.close() }
-    Shortcut { sequences: ["Space", "PgDown", "Right"]; enabled: !tree.activeFocus; onActivated: win.jump(.82) }
+    // A focused button takes Space itself.
+    Shortcut { sequence: "Space"; enabled: !tree.activeFocus && !(win.activeFocusItem instanceof AbstractButton); onActivated: win.jump(.82) }
+    Shortcut { sequences: ["PgDown", "Right"]; enabled: !tree.activeFocus; onActivated: win.jump(.82) }
     Shortcut { sequences: ["Shift+Space", "PgUp", "Left"]; enabled: !tree.activeFocus; onActivated: win.jump(-.82) }
     Shortcut { sequence: "Ctrl+D"; enabled: !tree.activeFocus; onActivated: win.jump(.5) }
     Shortcut { sequence: "Ctrl+U"; enabled: !tree.activeFocus; onActivated: win.jump(-.5) }
@@ -521,6 +524,7 @@ ApplicationWindow {
                 AbstractButton {
                     id: closeButton
                     objectName: "closeTab" + tab.index
+                    focusPolicy: Qt.TabFocus
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     width: 24; height: 24
                     Accessible.name: "Close " + tab.modelData.split("/").pop()

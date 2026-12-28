@@ -562,6 +562,64 @@ private slots:
         QTRY_COMPARE(measure(page, "document.documentElement.scrollHeight"), 900.);
     }
 
+    void closingTheLastTabOfADeletedFolderOpensHome() {
+        QTemporaryDir library;
+        const auto path = library.filePath("Notes.md");
+        QVERIFY(write(path, "# Notes"));
+        Backend backend;
+        backend.open(path);
+        QVERIFY(library.remove());
+        backend.closeTab(0);
+        QVERIFY(backend.tabs().isEmpty());
+        QVERIFY(backend.path().isEmpty());
+        QCOMPARE(backend.folder(), QDir::homePath());
+    }
+
+    void wideWindowsCloseTheDrawerAndSpacePressesTheFocusedButton() {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("Notes.md");
+        QVERIFY(write(path, "# Notes\n\n" + QByteArray("Some text.\n\n").repeated(200)));
+        Theme theme(dir.path());
+        Backend backend;
+        backend.open(path);
+        backend.setChaptersOpen(true);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *chapters = item(window->contentItem(), "chapters");
+        auto *page = item(window->contentItem(), "page");
+        auto *settings = item(window->contentItem(), "settingsButton");
+        QVERIFY(chapters && page && settings);
+        QTRY_VERIFY(item(chapters, "chapter0"));
+
+        window->resize(480, 640);
+        QTRY_VERIFY(window->property("overlayTree").toBool());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(!chapters->isVisible());
+        window->resize(1120, 800);
+        QTRY_VERIFY(chapters->isVisible());
+
+        // Keep the toolbar from hiding while the button has the focus.
+        QTest::mouseMove(window, {window->width() / 2, 4});
+        QTRY_COMPARE(item(window->contentItem(), "header")->opacity(), 1.);
+        settings->forceActiveFocus(Qt::TabFocusReason);
+        auto *options = window->findChild<QObject *>("options");
+        QVERIFY(options);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(options->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!options->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(measure(page, "scrollY") > 100);
+    }
+
     void chaptersFollowReadingPosition() {
         QTemporaryDir dir;
         const auto path = dir.filePath("Chapters.md");

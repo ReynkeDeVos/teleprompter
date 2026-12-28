@@ -89,7 +89,6 @@ void Backend::setChaptersOpen(bool open) {
 }
 
 void Backend::saveSession() const {
-    if (qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) return;
     QSettings settings;
     settings.setValue("lastFolder", folder());
     settings.setValue("lastPath", m_path);
@@ -186,7 +185,8 @@ void Backend::closeTab(int index) {
     emit tabClosed(path);
     emit tabsChanged();
     if (path != m_path) saveSession();
-    else if (m_tabs.isEmpty()) open(folder());
+    // The folder may be gone along with the file.
+    else if (m_tabs.isEmpty()) open(QFileInfo(folder()).isDir() ? folder() : QDir::homePath());
     else selectTab(qMin(index, int(m_tabs.size()) - 1));
 }
 
