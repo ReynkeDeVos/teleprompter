@@ -199,6 +199,19 @@ private slots:
         QVERIFY(!next.chaptersOpen());
         QCOMPARE(next.folder(), examples.path());
         QTRY_VERIFY(next.html().contains("42"));
+        {
+            // Starting with a file adds it to the restored tabs, before their preview is ready.
+            Backend withFile;
+            QVERIFY(withFile.restore());
+            withFile.openUrls({QUrl::fromLocalFile(closed)});
+            QTRY_VERIFY(withFile.html().contains("Closed"));
+            Backend later;
+            QVERIFY(later.restore());
+            QCOMPARE(later.tabs(), QStringList({notes, code, more, closed}));
+            QCOMPARE(later.path(), closed);
+            later.closeTab(3);
+            later.selectTab(1);
+        }
         QVERIFY(QFile::remove(code));
         Backend missing;
         QVERIFY(missing.restore());

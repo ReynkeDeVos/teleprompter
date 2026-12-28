@@ -47,11 +47,12 @@ int main(int argc, char *argv[]) {
     parser.addVersionOption();
     parser.addPositionalArgument("path", "Markdown, source file or directory", "[path ...]");
     parser.process(app);
+    const bool restored = backend.restore();
     if (!parser.positionalArguments().isEmpty()) {
         QList<QUrl> urls;
         for (const auto &path : parser.positionalArguments()) urls.append(QUrl::fromLocalFile(path));
         backend.openUrls(urls);
-    } else if (!backend.restore()) {
+    } else if (!restored) {
         QDir bin(app.applicationDirPath());
         auto path = bin.filePath("../share/teleprompter/examples/01-Functions.md");
         if (!QFileInfo::exists(path)) path = bin.filePath("../examples/01-Functions.md");

@@ -30,7 +30,7 @@ teleprompter ~/Lectures
 teleprompter "Week 1/Basics.md" Examples/filter.py "Week 1/Exercise.md"
 ```
 
-The first launch opens a sample lesson. After that, Teleprompter restores your tabs in order, including each tab’s folder, zoom, reading position and chapter panel. Paths passed on the command line take priority. If the active file is missing, the first available tab opens. If no tabs remain, the last available folder stays open.
+The first launch opens a sample lesson. After that, Teleprompter restores your tabs in order, including each tab’s folder, zoom, reading position and chapter panel. Files passed on the command line open in new tabs next to the restored ones. If the active file is missing, the first available tab opens. If no tabs remain, the last available folder stays open.
 
 Each file opens in its own tab. Select the file again in the tree to return to that tab. Use **Ctrl+O** or drag and drop to open several files at once. The tab strip appears when you have at least two files open. Scroll through it with the arrows or mouse wheel. Click × or middle-click a tab to close it.
 
