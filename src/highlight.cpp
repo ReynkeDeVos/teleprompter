@@ -1,6 +1,8 @@
 #include "render.h"
 
 #include <algorithm>
+#include <mutex>
+#include <unordered_map>
 #include <QCache>
 #include <QFile>
 #include <QJsonDocument>
@@ -38,41 +40,60 @@ struct Rule {
     bool groups;
 };
 
-using Grammar = QHash<QString, QList<Rule>>;
+// Compiling a whole grammar takes longer than highlighting a snippet, which enters only a few states.
+class State {
+  public:
+    explicit State(QJsonArray source) : source(std::move(source)) {}
 
+    const QList<Rule> &rules() {
+        std::call_once(once, [this] {
+            for (const auto &item : std::exchange(source, {})) compile(item.toArray());
+        });
+        return compiled;
+    }
+
+  private:
+    void compile(const QJsonArray &fields) {
+        auto regex = fields.at(0).toString();
+        int error;
+        size_t offset;
+        // Anchored rules only need this cursor. Searching ahead for a required character costs O(n²).
+        constexpr auto flags = PCRE2_UTF | PCRE2_UCP | PCRE2_ANCHORED | PCRE2_NO_START_OPTIMIZE;
+        auto *pattern = pcre2_compile(regex.utf16(), regex.size(), flags, &error, &offset, nullptr);
+        if (!pattern) {
+            qWarning() << "Invalid lexer rule" << regex.left(80) << error << offset;
+            return;
+        }
+        pcre2_jit_compile(pattern, PCRE2_JIT_COMPLETE);
+        Rule rule{{pattern, pcre2_code_free}, {}, {}, fields.at(1).isArray()};
+        if (rule.groups) {
+            for (auto style : fields.at(1).toArray()) rule.styles.append(style.toString());
+        } else
+            rule.styles.append(fields.at(1).toString());
+        for (int i = 2; i < fields.size(); ++i) rule.changes.append(fields.at(i).toString());
+        compiled.append(rule);
+    }
+
+    QJsonArray source;
+    std::once_flag once;
+    QList<Rule> compiled;
+};
+
+using Grammar = std::unordered_map<QString, State>;
+
+// Worker threads share the grammars, since Qt ends an idle thread after 30 seconds.
 std::shared_ptr<Grammar> grammar(const QString &key) {
     const auto entry = catalog().index.value(key).toArray();
     const auto name = entry.at(0).toString();
-    thread_local QCache<QString, std::shared_ptr<Grammar>> cache(32);
+    static std::mutex mutex;
+    static QCache<QString, std::shared_ptr<Grammar>> cache(32);
+    const std::lock_guard lock(mutex);
     if (auto hit = cache.object(name)) return *hit;
     auto result = std::make_shared<Grammar>();
     if (!entry.isEmpty()) {
         auto bytes = qUncompress(catalog().data.mid(entry.at(1).toInt(), entry.at(2).toInt()));
         auto states = QJsonDocument::fromJson(bytes).object();
-        for (auto it = states.begin(); it != states.end(); ++it) {
-            auto &rules = (*result)[it.key()];
-            for (const auto &item : it.value().toArray()) {
-                auto fields = item.toArray();
-                auto regex = fields.at(0).toString();
-                int error;
-                size_t offset;
-                // Anchored rules only need this cursor. Searching ahead for a required character costs O(n²).
-                constexpr auto flags = PCRE2_UTF | PCRE2_UCP | PCRE2_ANCHORED | PCRE2_NO_START_OPTIMIZE;
-                auto *pattern = pcre2_compile(regex.utf16(), regex.size(), flags, &error, &offset, nullptr);
-                if (!pattern) {
-                    qWarning() << "Invalid lexer rule" << name << it.key() << error << offset;
-                    continue;
-                }
-                pcre2_jit_compile(pattern, PCRE2_JIT_COMPLETE);
-                Rule rule{{pattern, pcre2_code_free}, {}, {}, fields.at(1).isArray()};
-                if (rule.groups) {
-                    for (auto style : fields.at(1).toArray()) rule.styles.append(style.toString());
-                } else
-                    rule.styles.append(fields.at(1).toString());
-                for (int i = 2; i < fields.size(); ++i) rule.changes.append(fields.at(i).toString());
-                rules.append(rule);
-            }
-        }
+        for (auto it = states.begin(); it != states.end(); ++it) result->try_emplace(it.key(), it.value().toArray());
     }
     cache.insert(name, new std::shared_ptr<Grammar>(result));
     return result;
@@ -219,11 +240,11 @@ void Lexer::advance(int end, const Paint &paint, const Cancelled &cancelled, boo
     int empty = 0;
     while (cursor < end) {
         if (cancelled && cancelled()) return;
-        const auto state = rules->constFind(states.last());
+        const auto state = rules->find(states.last());
         bool matched = false;
         // Some rules only switch states. Bound zero-width cycles on incomplete input.
-        if (state != rules->cend() && empty < 16) {
-            for (const auto &rule : state.value()) {
+        if (state != rules->end() && empty < 16) {
+            for (const auto &rule : state->second.rules()) {
                 int count = pcre2_match(rule.pattern.get(), text, source.size(), cursor, PCRE2_NO_UTF_CHECK,
                                         match.get(), jit.context);
                 // Long tokens can exhaust the JIT stack. Retry the same rule with the interpreter.
@@ -268,7 +289,7 @@ void Lexer::advance(int end, const Paint &paint, const Cancelled &cancelled, boo
         if (!matched) {
             if (source.at(cursor) == '\n' || empty) states = {"root"};
             const int next = cursor + 1 + source.at(cursor).isHighSurrogate();
-            if (source.at(cursor) != '\n' && !rules->isEmpty()) paint(cursor, next, "err");
+            if (source.at(cursor) != '\n' && !rules->empty()) paint(cursor, next, "err");
             cursor = next;
             empty = 0;
         }
