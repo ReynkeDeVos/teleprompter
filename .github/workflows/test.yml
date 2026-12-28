@@ -27,7 +27,7 @@ jobs:
         run: pacman -S --noconfirm --needed base-devel cmake dbus qt6-declarative qt6-webengine qt6-svg md4c pcre2 python
 
       - name: Set up a user and a locale like a desktop's
-        # Root can read any file, so tests about unreadable ones need an ordinary user; and the container generates no locale.
+        # Chromium refuses to run as root with its sandbox on, so the tests need an ordinary user; and the container generates no locale.
         run: |
           useradd -m tester
           chown -R tester .

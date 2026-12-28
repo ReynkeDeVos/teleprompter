@@ -248,6 +248,8 @@ void Backend::load() {
     constexpr int limit = 2 * 1024 * 1024;
     if (!QFileInfo(file).isFile() || !file.open(QIODevice::ReadOnly)) {
         m_error = "Cannot read this file. Check its location and permissions.";
+    } else if (file.size() > limit) {
+        m_error = "Choose a text file up to 2 MiB.";
     }
     const auto bytes = m_error.isEmpty() ? file.read(limit + 1) : QByteArray();
     if (bytes.contains('\0') || bytes.size() > limit || file.error() == QFile::ReadError)
