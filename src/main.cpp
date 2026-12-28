@@ -11,8 +11,12 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSettings>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QUrl>
+#include <algorithm>
+#include <optional>
 
 #include "backend.h"
 #include "theme.h"
@@ -39,6 +43,15 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon::fromTheme("teleprompter", QIcon(":/teleprompter.svg")));
 
     QQuickStyle::setStyle("Material");
+
+    // A look for a screenshot starts from the real settings and changes only a copy.
+    std::optional<QTemporaryDir> lookSettings;
+    if (!qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT")) {
+        lookSettings.emplace();
+        QDir(lookSettings->path()).mkdir("teleprompter");
+        QFile::copy(QSettings().fileName(), lookSettings->filePath("teleprompter/teleprompter.conf"));
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, lookSettings->path());
+    }
 
     Theme theme;
     Backend backend;
@@ -80,10 +93,12 @@ int main(int argc, char *argv[]) {
         const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < keys.size(); ++i) {
             QTimer::singleShot(800 + i * 300, &app, [&engine, key = QKeySequence(keys[i])] {
+                const auto matches = [&](const QVariant &sequence) { return !key.isEmpty() && QKeySequence(sequence.toString()) == key; };
                 for (QObject *shortcut : engine.rootObjects().constFirst()->findChildren<QObject *>()) {
                     if (qstrcmp(shortcut->metaObject()->className(), "QQuickShortcut") == 0
-                        && shortcut->property("enabled").toBool()
-                        && QKeySequence(shortcut->property("sequence").toString()) == key) {
+                        && shortcut->property("enabled").toBool()) {
+                        const auto sequences = shortcut->property("sequences").toList() << shortcut->property("sequence");
+                        if (std::none_of(sequences.cbegin(), sequences.cend(), matches)) continue;
                         QMetaObject::invokeMethod(shortcut, "activated");
                         break;
                     }
