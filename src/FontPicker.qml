@@ -38,8 +38,8 @@ Popup {
             id: tabs
             Layout.fillWidth: true
             onCurrentIndexChanged: if (picker.opened) picker.resetList()
-            TabButton { text: "Text" }
-            TabButton { text: "Code"; objectName: "codeTab" }
+            TabButton { text: "Text"; HoverHandler { cursorShape: Qt.PointingHandCursor } }
+            TabButton { text: "Code"; objectName: "codeTab"; HoverHandler { cursorShape: Qt.PointingHandCursor } }
         }
         TextField {
             id: search
@@ -75,6 +75,7 @@ Popup {
                 highlighted: ListView.isCurrentItem || modelData === picker.saved
                 hoverEnabled: true
                 HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
                     onPointChanged: if (picker.opened && hovered) list.currentIndex = row.index
                     onHoveredChanged: {
                         if (picker.opened && hovered) list.currentIndex = row.index

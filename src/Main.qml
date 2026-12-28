@@ -292,6 +292,7 @@ ApplicationWindow {
         Accessible.name: hint
         hoverEnabled: true
         ShortcutHint { text: tool.hint }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         background: Rectangle {
             radius: Math.min(5, theme.radius)
             color: tool.hovered || tool.down ? win.hover : "transparent"
@@ -489,6 +490,7 @@ ApplicationWindow {
                 Accessible.role: Accessible.PageTab
                 Accessible.selected: active
                 onClicked: backend.selectTab(index)
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: backend.closeTab(tab.index) }
                 background: Rectangle {
                     radius: 4
@@ -530,6 +532,7 @@ ApplicationWindow {
                     hoverEnabled: true
                     ShortcutHint { text: tab.active ? "Close tab  Ctrl+W" : "Close tab" }
                     onClicked: backend.closeTab(tab.index)
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                     background: Rectangle { radius: 4; color: closeButton.hovered || closeButton.visualFocus ? win.hover : "transparent" }
                     contentItem: SymbolIcon { path: "M8 8l8 8M16 8l-8 8"; tint: closeButton.hovered ? win.fg : win.soft }
                 }
@@ -729,6 +732,7 @@ ApplicationWindow {
                     id: mouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: tree.choose(entry.row)
                 }
             }
@@ -1008,6 +1012,7 @@ ApplicationWindow {
         // Intercept Ctrl+wheel before WebEngine can apply its own zoom.
         MouseArea {
             anchors.fill: parent
+            cursorShape: undefined // Its default arrow would hide the page's own cursors.
             acceptedButtons: Qt.LeftButton
             onPressed: mouse => {
                 mouse.accepted = page.visible && !!(mouse.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
@@ -1053,10 +1058,12 @@ ApplicationWindow {
             Button {
                 Layout.alignment: Qt.AlignHCenter
                 visible: !backend.busy
+                objectName: "openFile"
                 text: "Open file"
                 flat: true
                 highlighted: true
                 onClicked: backend.pick(false)
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
         }
     }
@@ -1069,6 +1076,7 @@ ApplicationWindow {
         property string key: ""
         implicitHeight: 36
         font.pixelSize: 14
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         Label {
             anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
             text: parent.key
@@ -1246,10 +1254,12 @@ ApplicationWindow {
     }
     Dialog {
         id: pickerError
+        objectName: "pickerError"
         anchors.centerIn: parent
         width: Math.min(380, win.width - 24)
         background: PopupBackground {}
         contentItem: Label { text: "Couldn’t open the selection. Drag a local file or folder into the window."; wrapMode: Text.Wrap }
         standardButtons: Dialog.Ok
+        HoverHandler { parent: pickerError.standardButton(Dialog.Ok); cursorShape: Qt.PointingHandCursor }
     }
 }

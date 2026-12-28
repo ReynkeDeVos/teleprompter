@@ -896,6 +896,76 @@ private slots:
         QVERIFY2(reader.warnings.isEmpty(), qPrintable(reader.warnings.join('\n')));
     }
 
+    void showsAHandOverWhatYouCanClick() {
+        Reader reader;
+        reader.open();
+        if (QTest::currentTestFailed()) return;
+        auto *window = reader.window;
+        auto *page = reader.page;
+        const auto expect = [&](const QString &name, QPointF point, Qt::CursorShape shape) {
+            QTest::mouseMove(window, point.toPoint());
+            QTRY_VERIFY2(window->cursor().shape() == shape, qPrintable(name));
+        };
+        const auto expectOver = [&](const QString &name, Qt::CursorShape shape = Qt::PointingHandCursor) {
+            QTRY_VERIFY2(item(window->contentItem(), name), qPrintable(name));
+            auto *target = item(window->contentItem(), name);
+            QTRY_VERIFY2(target->isVisible(), qPrintable(name));
+            expect(name, target->mapToScene({target->width() / 2, target->height() / 2}), shape);
+        };
+        const auto expectInPage = [&](const QString &selector, Qt::CursorShape shape) {
+            const auto rect = "document.querySelector('" + selector + "').getBoundingClientRect()";
+            expect(selector, page->mapToScene({measure(page, rect + ".left") + 12, measure(page, rect + ".top") + 10}), shape);
+        };
+        const auto open = [&](const char *name) {
+            auto *popup = window->findChild<QObject *>(name);
+            QVERIFY(popup && QMetaObject::invokeMethod(popup, "open"));
+            QTRY_VERIFY2(popup->property("opened").toBool(), name);
+        };
+        const auto close = [&](const char *name) {
+            auto *popup = window->findChild<QObject *>(name);
+            QVERIFY(popup && QMetaObject::invokeMethod(popup, "close"));
+            QTRY_VERIFY2(!popup->property("visible").toBool(), name);
+        };
+        reader.expandFolder();
+        reader.click(1);
+        reader.click(2);
+        QTRY_VERIFY(measure(page, "document.querySelectorAll('.copy').length") > 0);
+        // Alternate with the text so that no check passes on the previous shape.
+        for (const auto &selector : {".link[href]", "button.copy"}) {
+            expectInPage("blockquote p", Qt::IBeamCursor);
+            expectInPage(selector, Qt::PointingHandCursor);
+        }
+        expectInPage("blockquote p", Qt::IBeamCursor);
+        expect("tree row", reader.tree->mapToScene({60., 17.}), Qt::PointingHandCursor);
+        for (const auto &name : {"settingsButton", "tab1", "closeTab1"}) {
+            reader.reveal();
+            expectOver("folder", Qt::ArrowCursor);
+            expectOver(name);
+        }
+        open("options");
+        for (const auto &name : {"fontsButton", "mode1", "themeMenu"}) expectOver(name);
+        QTest::mouseClick(window, Qt::LeftButton, {}, item(window->contentItem(), "themeMenu")->mapToScene({55., 18.}).toPoint());
+        expectOver("theme-paper-white");
+        close("options");
+        open("fonts");
+        for (const auto &name : {"codeTab", "fontRow1"}) {
+            expectOver("fontSearch", Qt::IBeamCursor);
+            expectOver(name);
+        }
+        close("fonts");
+        open("pickerError");
+        const auto buttons = window->findChild<QObject *>("pickerError")->property("footer").value<QQuickItem *>();
+        expect("OK", buttons->mapToScene({buttons->width() - 40, buttons->height() / 2}), Qt::PointingHandCursor);
+        close("pickerError");
+        reader.backend->closeTab(1);
+        reader.backend->closeTab(0);
+        expectOver("openFile");
+        reader.reveal();
+        expectOver("settingsButton");
+        expectOver("zoomValue", Qt::ArrowCursor); // Disabled without a file.
+        QVERIFY2(reader.warnings.isEmpty(), qPrintable(reader.warnings.join('\n')));
+    }
+
     void switchesTabsAndHidesTheToolbar() {
         Reader reader;
         reader.open();
