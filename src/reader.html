@@ -74,35 +74,36 @@ pre:hover .copy { opacity: 1; transition-delay: .12s }
 body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18em / 14) }
 .source pre { background: transparent; padding: 0; border: 0; font-size: .91em }
 .source pre code { font-size: 1.04em; line-height: 1.6 }
-.k,::highlight(k) { color: var(--syntax-keyword, var(--magenta)) }
-.kn,::highlight(kn) { color: var(--syntax-import, var(--magenta)) }
-.kt,::highlight(kt) { color: var(--syntax-type, var(--magenta)) }
-.nf,::highlight(nf) { color: var(--syntax-function, var(--blue)) }
-.nb,::highlight(nb) { color: var(--syntax-function-defaultLibrary, var(--blue)) }
-.nd,::highlight(nd) { color: var(--syntax-decorator, var(--blue)) }
-.nc,::highlight(nc) { color: var(--syntax-class, var(--yellow)) }
-.nn,::highlight(nn) { color: var(--syntax-namespace, var(--yellow)) }
-.n,::highlight(n) { color: var(--syntax-variable, var(--foreground)) }
-.shell-var,::highlight(shell-var) { color: var(--syntax-shell-variable, var(--syntax-variable, var(--foreground))) }
-.nt,::highlight(nt) { color: var(--syntax-tag, var(--yellow)) }
-.na,::highlight(na) { color: var(--syntax-attribute, var(--yellow)) }
-.mi,::highlight(mi) { color: var(--syntax-number, var(--orange)) }
-.kc,::highlight(kc) { color: var(--syntax-boolean, var(--orange)) }
-.se,::highlight(se) { color: var(--syntax-escape, var(--orange)) }
-.s,::highlight(s) { color: var(--syntax-string, var(--green)) }
-.sr,::highlight(sr) { color: var(--syntax-regexp, var(--syntax-string, var(--green))) }
-.o,::highlight(o) { color: var(--syntax-operator, var(--soft)) }
-.p,::highlight(p) { color: var(--syntax-punctuation, var(--soft)) }
-.c,::highlight(c) { color: var(--syntax-comment, color-mix(in srgb, var(--foreground) 68%, var(--background))); font-style: italic }
-.bc-heading,::highlight(bc-heading) { color: light-dark(#087140,#18b566); font-weight: bold }
-.bc-alert,::highlight(bc-alert) { color: light-dark(#bd290c,#ff2d00) }
-.bc-question,::highlight(bc-question) { color: light-dark(#0a629d,#3498db) }
-.bc-strike,::highlight(bc-strike) { color: light-dark(var(--soft),#474747); text-decoration: line-through }
-.bc-todo,::highlight(bc-todo) { color: light-dark(#994800,#ff8c00) }
-.bc-highlight,::highlight(bc-highlight) { color: light-dark(#3c701e,#98c379) }
-.bc-bug,::highlight(bc-bug) { color: light-dark(#a20a55,#e84393); text-decoration: underline; font-weight: bold; background: #fda7df20 }
-.bc-hack,::highlight(bc-hack) { color: light-dark(#6f3485,#9b59b6); font-style: italic; font-weight: bold; background: #9b59b620 }
-.bc-fix,::highlight(bc-fix) { color: light-dark(#a21850,#fd79a8); font-weight: bold; background: #fd79a820 }
+/* Highlight colors cost style work on every element they match, so match only the lazy chunks they paint. */
+.k,[data-lazy] > span::highlight(k) { color: var(--syntax-keyword, var(--magenta)) }
+.kn,[data-lazy] > span::highlight(kn) { color: var(--syntax-import, var(--magenta)) }
+.kt,[data-lazy] > span::highlight(kt) { color: var(--syntax-type, var(--magenta)) }
+.nf,[data-lazy] > span::highlight(nf) { color: var(--syntax-function, var(--blue)) }
+.nb,[data-lazy] > span::highlight(nb) { color: var(--syntax-function-defaultLibrary, var(--blue)) }
+.nd,[data-lazy] > span::highlight(nd) { color: var(--syntax-decorator, var(--blue)) }
+.nc,[data-lazy] > span::highlight(nc) { color: var(--syntax-class, var(--yellow)) }
+.nn,[data-lazy] > span::highlight(nn) { color: var(--syntax-namespace, var(--yellow)) }
+.n,[data-lazy] > span::highlight(n) { color: var(--syntax-variable, var(--foreground)) }
+.shell-var,[data-lazy] > span::highlight(shell-var) { color: var(--syntax-shell-variable, var(--syntax-variable, var(--foreground))) }
+.nt,[data-lazy] > span::highlight(nt) { color: var(--syntax-tag, var(--yellow)) }
+.na,[data-lazy] > span::highlight(na) { color: var(--syntax-attribute, var(--yellow)) }
+.mi,[data-lazy] > span::highlight(mi) { color: var(--syntax-number, var(--orange)) }
+.kc,[data-lazy] > span::highlight(kc) { color: var(--syntax-boolean, var(--orange)) }
+.se,[data-lazy] > span::highlight(se) { color: var(--syntax-escape, var(--orange)) }
+.s,[data-lazy] > span::highlight(s) { color: var(--syntax-string, var(--green)) }
+.sr,[data-lazy] > span::highlight(sr) { color: var(--syntax-regexp, var(--syntax-string, var(--green))) }
+.o,[data-lazy] > span::highlight(o) { color: var(--syntax-operator, var(--soft)) }
+.p,[data-lazy] > span::highlight(p) { color: var(--syntax-punctuation, var(--soft)) }
+.c,[data-lazy] > span::highlight(c) { color: var(--syntax-comment, color-mix(in srgb, var(--foreground) 68%, var(--background))); font-style: italic }
+.bc-heading,[data-lazy] > span::highlight(bc-heading) { color: light-dark(#087140,#18b566); font-weight: bold }
+.bc-alert,[data-lazy] > span::highlight(bc-alert) { color: light-dark(#bd290c,#ff2d00) }
+.bc-question,[data-lazy] > span::highlight(bc-question) { color: light-dark(#0a629d,#3498db) }
+.bc-strike,[data-lazy] > span::highlight(bc-strike) { color: light-dark(var(--soft),#474747); text-decoration: line-through }
+.bc-todo,[data-lazy] > span::highlight(bc-todo) { color: light-dark(#994800,#ff8c00) }
+.bc-highlight,[data-lazy] > span::highlight(bc-highlight) { color: light-dark(#3c701e,#98c379) }
+.bc-bug,[data-lazy] > span::highlight(bc-bug) { color: light-dark(#a20a55,#e84393); text-decoration: underline; font-weight: bold; background: #fda7df20 }
+.bc-hack,[data-lazy] > span::highlight(bc-hack) { color: light-dark(#6f3485,#9b59b6); font-style: italic; font-weight: bold; background: #9b59b620 }
+.bc-fix,[data-lazy] > span::highlight(bc-fix) { color: light-dark(#a21850,#fd79a8); font-weight: bold; background: #fd79a820 }
 /* VS Code Light and Dark 2026 workbench and TextMate colors, mapped to the reader’s token classes. */
 :root.vscode {
     --panel: light-dark(#ececec, #242526);
@@ -155,34 +156,34 @@ body.source { padding: 1.65em clamp(18px, 4.5vw, 76px) 40vh; font-size: calc(18e
     --syntax-comment: light-dark(#6e7781, #8b949e);
 }
 .vscode .c { font-style: normal }
-.vscode .bc-strike,.vscode ::highlight(bc-strike) { color: #474747 }
-.vscode .flow,.vscode ::highlight(flow) { color: var(--syntax-import) }
-.vscode .type-name,.vscode ::highlight(type-name) { color: var(--syntax-class) }
-.vscode .parameter,.vscode ::highlight(parameter),
-.vscode .command,.vscode ::highlight(command) { color: var(--yellow) }
-.vscode .variable,.vscode ::highlight(variable) { color: var(--syntax-variable) }
-.vscode .constant,.vscode ::highlight(constant) { color: var(--blue) }
-.vscode .literal,.vscode ::highlight(literal) { color: var(--syntax-boolean) }
-.vscode .storage,.vscode ::highlight(storage) { color: var(--magenta) }
-.vscode .plain,.vscode ::highlight(plain) { color: var(--foreground) }
-.vscode .function-name,.vscode ::highlight(function-name) { color: var(--syntax-function) }
-.vscode .object-key,.vscode ::highlight(object-key) { color: light-dark(#001080, #9cdcfe) }
-.vscode .tag-mark,.vscode ::highlight(tag-mark) { color: light-dark(#800000, #808080) }
-.vscode .html-tag,.vscode ::highlight(html-tag) { color: var(--syntax-tag) }
-.vscode .html-string,.vscode ::highlight(html-string) { color: light-dark(#0000ff, #a5d6ff) }
-.vscode .css-tag,.vscode ::highlight(css-tag) { color: light-dark(#116329, #d7ba7d) }
-.vscode .selector,.vscode ::highlight(selector) { color: light-dark(#800000, #d7ba7d) }
-.vscode .css-value,.vscode ::highlight(css-value) { color: light-dark(#0451a5, #ce9178) }
-.vscode .attribute,.vscode ::highlight(attribute) { color: var(--syntax-attribute) }
-.vscode .number,.vscode ::highlight(number) { color: var(--syntax-number) }
-.vscode .builtin,.vscode ::highlight(builtin) { color: var(--syntax-function-defaultLibrary) }
-.vscode .argument,.vscode ::highlight(argument) { color: var(--green) }
-.vscode .operator,.vscode ::highlight(operator) { color: var(--syntax-operator) }
-.vscode .escape,.vscode ::highlight(escape) { color: var(--syntax-escape) }
-.vscode .route,.vscode ::highlight(route) { color: light-dark(#811f3f, #d16969) }
-.vscode .bracket0,.vscode ::highlight(bracket0) { color: light-dark(#0431fa, #ffd700) }
-.vscode .bracket1,.vscode ::highlight(bracket1) { color: light-dark(#319331, #da70d6) }
-.vscode .bracket2,.vscode ::highlight(bracket2) { color: light-dark(#7b3814, #179fff) }
+.vscode .bc-strike,.vscode [data-lazy] > span::highlight(bc-strike) { color: #474747 }
+.vscode .flow,.vscode [data-lazy] > span::highlight(flow) { color: var(--syntax-import) }
+.vscode .type-name,.vscode [data-lazy] > span::highlight(type-name) { color: var(--syntax-class) }
+.vscode .parameter,.vscode [data-lazy] > span::highlight(parameter),
+.vscode .command,.vscode [data-lazy] > span::highlight(command) { color: var(--yellow) }
+.vscode .variable,.vscode [data-lazy] > span::highlight(variable) { color: var(--syntax-variable) }
+.vscode .constant,.vscode [data-lazy] > span::highlight(constant) { color: var(--blue) }
+.vscode .literal,.vscode [data-lazy] > span::highlight(literal) { color: var(--syntax-boolean) }
+.vscode .storage,.vscode [data-lazy] > span::highlight(storage) { color: var(--magenta) }
+.vscode .plain,.vscode [data-lazy] > span::highlight(plain) { color: var(--foreground) }
+.vscode .function-name,.vscode [data-lazy] > span::highlight(function-name) { color: var(--syntax-function) }
+.vscode .object-key,.vscode [data-lazy] > span::highlight(object-key) { color: light-dark(#001080, #9cdcfe) }
+.vscode .tag-mark,.vscode [data-lazy] > span::highlight(tag-mark) { color: light-dark(#800000, #808080) }
+.vscode .html-tag,.vscode [data-lazy] > span::highlight(html-tag) { color: var(--syntax-tag) }
+.vscode .html-string,.vscode [data-lazy] > span::highlight(html-string) { color: light-dark(#0000ff, #a5d6ff) }
+.vscode .css-tag,.vscode [data-lazy] > span::highlight(css-tag) { color: light-dark(#116329, #d7ba7d) }
+.vscode .selector,.vscode [data-lazy] > span::highlight(selector) { color: light-dark(#800000, #d7ba7d) }
+.vscode .css-value,.vscode [data-lazy] > span::highlight(css-value) { color: light-dark(#0451a5, #ce9178) }
+.vscode .attribute,.vscode [data-lazy] > span::highlight(attribute) { color: var(--syntax-attribute) }
+.vscode .number,.vscode [data-lazy] > span::highlight(number) { color: var(--syntax-number) }
+.vscode .builtin,.vscode [data-lazy] > span::highlight(builtin) { color: var(--syntax-function-defaultLibrary) }
+.vscode .argument,.vscode [data-lazy] > span::highlight(argument) { color: var(--green) }
+.vscode .operator,.vscode [data-lazy] > span::highlight(operator) { color: var(--syntax-operator) }
+.vscode .escape,.vscode [data-lazy] > span::highlight(escape) { color: var(--syntax-escape) }
+.vscode .route,.vscode [data-lazy] > span::highlight(route) { color: light-dark(#811f3f, #d16969) }
+.vscode .bracket0,.vscode [data-lazy] > span::highlight(bracket0) { color: light-dark(#0431fa, #ffd700) }
+.vscode .bracket1,.vscode [data-lazy] > span::highlight(bracket1) { color: light-dark(#319331, #da70d6) }
+.vscode .bracket2,.vscode [data-lazy] > span::highlight(bracket2) { color: light-dark(#7b3814, #179fff) }
 .vscode pre[data-lang="http" i] { --syntax-attribute: var(--blue) }
 </style>
 <script src="reader.js"></script><body></body>
