@@ -22,7 +22,9 @@
 #include "theme.h"
 
 int main(int argc, char *argv[]) {
-    if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" && qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
+    // Set by `omarchy agent look app`, see the end of this function.
+    const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT");
+    if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" && !shot.isEmpty()) {
         qputenv("QT_QUICK_BACKEND", "software");
         qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
     }
@@ -46,7 +48,7 @@ int main(int argc, char *argv[]) {
 
     // A look for a screenshot starts from the real settings and changes only a copy.
     std::optional<QTemporaryDir> lookSettings;
-    if (!qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT")) {
+    if (!shot.isEmpty()) {
         lookSettings.emplace();
         QDir(lookSettings->path()).mkdir("teleprompter");
         QFile::copy(QSettings().fileName(), lookSettings->filePath("teleprompter/teleprompter.conf"));
@@ -61,7 +63,7 @@ int main(int argc, char *argv[]) {
     parser.addPositionalArgument("path", "Markdown, source file or directory", "[path ...]");
     parser.process(app);
     // A screenshot of a given file shows only that file, not the saved tabs.
-    const bool fileOnly = !parser.positionalArguments().isEmpty() && !qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT");
+    const bool fileOnly = !parser.positionalArguments().isEmpty() && !shot.isEmpty();
     const bool restored = !fileOnly && backend.restore();
     if (!parser.positionalArguments().isEmpty()) {
         QList<QUrl> urls;
@@ -86,7 +88,7 @@ int main(int argc, char *argv[]) {
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,
     // press the keys in OMARCHY_LOOK_KEYS through the window's Shortcuts,
     // save it once it has settled, and quit.
-    if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
+    if (!shot.isEmpty()) {
         const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
         if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && size.size() == 2)
             window->resize(size[0].toInt(), size[1].toInt());
