@@ -14,6 +14,7 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <optional>
 
 #include "backend.h"
 #include "theme.h"
@@ -63,6 +64,99 @@ double measure(QQuickItem *view, const QString &script, uint world = 1) {
     if (!QTest::qWaitFor([&] { return result.hasProperty("result"); }, 1000)) return qQNaN();
     return result.property("result").toNumber();
 }
+
+// The real window with a small lecture folder open, starting from default settings.
+struct Reader {
+    QTemporaryDir dir, library;
+    std::optional<Theme> theme;
+    std::optional<Backend> backend;
+    std::optional<QQmlApplicationEngine> engine;
+    QStringList warnings;
+    QQuickWindow *window = nullptr;
+    QQuickItem *page = nullptr, *tree = nullptr, *panel = nullptr, *chapters = nullptr, *header = nullptr,
+               *toolbar = nullptr;
+
+    ~Reader() { QQuickWebEngineProfile::defaultProfile()->setUrlRequestInterceptor(nullptr); }
+
+    void open() {
+        QSettings().clear();
+        // Use a temporary theme so the test is independent of the desktop.
+        QVERIFY(QDir(dir.path()).mkpath("themes/paper-white"));
+        QVERIFY(write(dir.filePath("themes/paper-white/colors.toml"), "background = \"#fafafa\"\nforeground = \"#123456\"\n"));
+        QVERIFY(write(dir.filePath("themes/paper-white/vscode-theme.json"), "{\"semanticTokenColors\":{\"number\":\"#456789\"}}"));
+        QSettings().setValue("omarchyTheme", "paper-white");
+        theme.emplace(dir.path());
+        backend.emplace();
+        QVERIFY(QDir(library.path()).mkdir("Code"));
+        QVERIFY(write(library.filePath("Code/data.json"), R"({"answer": 42})"));
+        const auto paragraphs = QByteArray("Some text.\n\n").repeated(40);
+        QVERIFY(write(library.filePath("Book.md"),
+                      "# Lecture\n\n[Reference](https://example.com) [Docs](https://example.org/docs)\n\n"
+                      "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
+                      "```http\nOPTIONS /posts\nOrigin: https://example.com\n```\n\n"
+                      "```bash\n# ! Demo\n# # Topic\n# ? Why\n# // Old\n# TODO: Read\n# * Key\n"
+                      "# BUG: Issue\n# HACK: Workaround\n# FIXME: Fix\ncurl \"$HOST\"\n```\n\n"
+                      "```cs\n// Demo\nusing BlogApi.Dtos.Posts;\n[Fact]\nvoid Check() {\n"
+                      "var results = new List<ValidationResult>();\nValidate(all: true);\n"
+                      "app.Run(ctx => Task.FromResult(ctx));\n}\n```\n\n"
+                      "```js\nconst count = 1;\nconsole.log(count);\n```\n\n"
+                      "```ts\nconst book: Book = { price: 20 };\nconsole.log(book.price);\n```\n\n"
+                      "```html\n<p id=\"demo\">Text</p>\n```\n\n```css\n.demo { color: red }\n```\n\n"
+                      "```json\n{\"ok\": true}\n```\n\n"
+                      + paragraphs + "## Lecture\n\n" + paragraphs));
+        backend->open(library.filePath("Book.md"));
+
+        QQuickWebEngineProfile::defaultProfile()->setUrlRequestInterceptor(&*backend);
+        engine.emplace();
+        QObject::connect(&*engine, &QQmlEngine::warnings, &*engine, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine->rootContext()->setContextProperty("theme", &*theme);
+        engine->rootContext()->setContextProperty("backend", &*backend);
+        engine->load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine->rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        page = item(window->contentItem(), "page");
+        panel = item(window->contentItem(), "panel");
+        tree = item(window->contentItem(), "tree");
+        chapters = item(window->contentItem(), "chapters");
+        header = item(window->contentItem(), "header");
+        toolbar = item(window->contentItem(), "settingsButton");
+        QVERIFY(page && tree && panel && chapters && header && toolbar);
+        QTRY_VERIFY(page->property("ready").toBool());
+        QTRY_VERIFY(!backend->busy());
+        QTRY_COMPARE(tree->property("rows").toInt(), 2);
+        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy[aria-label=\"Copy code\"]').length"), 9.);
+    }
+    void click(int row) {
+        QTest::mouseClick(window, Qt::LeftButton, {}, tree->mapToScene({60., 17. + row * 34}).toPoint());
+    }
+    // Afterwards the rows are Code, data.json and Book.md.
+    void expandFolder() {
+        click(0);
+        QTRY_COMPARE(tree->property("rows").toInt(), 3);
+    }
+    void reveal() {
+        QTest::mouseMove(window, {window->width() / 2, 4});
+        QTRY_COMPARE(header->opacity(), 1.);
+    }
+    void dragEdge(QQuickItem *side, int dx) {
+        const auto start = side->mapToScene({side == panel ? side->width() : 0., 200.}).toPoint();
+        const auto end = start + QPoint(dx, 0);
+        QTest::mouseMove(window, start);
+        QTRY_COMPARE(window->cursor().shape(), Qt::SizeHorCursor);
+        QTest::mousePress(window, Qt::LeftButton, {}, start);
+        QTest::mouseMove(window, (start + end) / 2);
+        QTest::mouseMove(window, end);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+    }
+};
 
 } // namespace
 
@@ -601,63 +695,14 @@ private slots:
         QTRY_VERIFY(item(panel, "chapter0") && item(panel, "chapter0")->property("active").toBool());
     }
 
-    void windowLoadsAndAnswersTheKeyboard() {
-        // Use a temporary theme so the test is independent of the desktop.
-        QTemporaryDir dir;
-        QVERIFY(QDir(dir.path()).mkpath("themes/paper-white"));
-        QVERIFY(write(dir.filePath("themes/paper-white/colors.toml"), "background = \"#fafafa\"\nforeground = \"#123456\"\n"));
-        QVERIFY(write(dir.filePath("themes/paper-white/vscode-theme.json"), "{\"semanticTokenColors\":{\"number\":\"#456789\"}}"));
-        QSettings().setValue("omarchyTheme", "paper-white");
-        Theme theme(dir.path());
-        Backend backend;
-        QTemporaryDir library;
-        QVERIFY(QDir(library.path()).mkdir("Code"));
-        QVERIFY(write(library.filePath("Code/data.json"), R"({"answer": 42})"));
-        const auto paragraphs = QByteArray("Some text.\n\n").repeated(40);
-        QVERIFY(write(library.filePath("Book.md"),
-                      "# Lecture\n\n[Reference](https://example.com) [Docs](https://example.org/docs)\n\n"
-                      "> Text with `code`.\n>\n> More\n\n```py\nif 1 < 2:\n    print(42)\n```\n\n"
-                      "```http\nOPTIONS /posts\nOrigin: https://example.com\n```\n\n"
-                      "```bash\n# ! Demo\n# # Topic\n# ? Why\n# // Old\n# TODO: Read\n# * Key\n"
-                      "# BUG: Issue\n# HACK: Workaround\n# FIXME: Fix\ncurl \"$HOST\"\n```\n\n"
-                      "```cs\n// Demo\nusing BlogApi.Dtos.Posts;\n[Fact]\nvoid Check() {\n"
-                      "var results = new List<ValidationResult>();\nValidate(all: true);\n"
-                      "app.Run(ctx => Task.FromResult(ctx));\n}\n```\n\n"
-                      "```js\nconst count = 1;\nconsole.log(count);\n```\n\n"
-                      "```ts\nconst book: Book = { price: 20 };\nconsole.log(book.price);\n```\n\n"
-                      "```html\n<p id=\"demo\">Text</p>\n```\n\n```css\n.demo { color: red }\n```\n\n"
-                      "```json\n{\"ok\": true}\n```\n\n"
-                      + paragraphs + "## Lecture\n\n" + paragraphs));
-        backend.open(library.filePath("Book.md"));
-
-        QQuickWebEngineProfile::defaultProfile()->setUrlRequestInterceptor(&backend);
-        QQmlApplicationEngine engine;
-        QStringList warnings;
-        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
-            for (const auto &error : errors)
-                warnings << error.toString();
-        });
-        engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("backend", &backend);
-        engine.load(QUrl("qrc:/Main.qml"));
-        QVERIFY(!engine.rootObjects().isEmpty());
-        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window);
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window));
-
-        auto *page = item(window->contentItem(), "page");
-        auto *panel = item(window->contentItem(), "panel");
-        auto *tree = item(window->contentItem(), "tree");
-        QVERIFY(page && tree && panel);
-        QTRY_VERIFY(page->property("ready").toBool());
+    void copiesSelectionsAndFollowsTreeAndChapters() {
+        Reader reader;
+        reader.open();
+        if (QTest::currentTestFailed()) return;
+        auto &backend = *reader.backend;
+        auto *window = reader.window;
+        auto *page = reader.page, *tree = reader.tree, *panel = reader.panel, *chapters = reader.chapters;
         QVERIFY(page->property("profile").value<QObject *>()->property("offTheRecord").toBool());
-        QTRY_VERIFY(!backend.busy());
-        QTRY_COMPARE(tree->property("rows").toInt(), 2);
-        auto click = [&](int row) {
-            QTest::mouseClick(window, Qt::LeftButton, {}, tree->mapToScene({60., 17. + row * 34}).toPoint());
-        };
         QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
         QTRY_VERIFY(tree->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_G);
@@ -671,10 +716,10 @@ private slots:
         QTRY_COMPARE(tree->property("currentRow").toInt(), 0);
         QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier);
         QTRY_VERIFY(!tree->hasActiveFocus());
-        click(1);
+        reader.click(1);
         QTRY_VERIFY(backend.path().endsWith("data.json"));
         QTRY_VERIFY(backend.html().contains("answer"));
-        click(2);
+        reader.click(2);
         QTRY_VERIFY(backend.html().contains("Lecture"));
         QTRY_VERIFY(measure(page, "document.body.scrollHeight") > 900);
         auto *clipboard = QGuiApplication::clipboard();
@@ -684,7 +729,6 @@ private slots:
         };
         const auto start = point("blockquote p", 10);
         const auto end = point("pre code", 65);
-        QTRY_COMPARE(measure(page, "document.querySelectorAll('button.copy[aria-label=\"Copy code\"]').length"), 9.);
         const auto copyOpacity = "Number(getComputedStyle(document.querySelector('.copy')).opacity)";
         QTest::mouseMove(window, end);
         QTRY_COMPARE(measure(page, copyOpacity), 1.);
@@ -709,27 +753,16 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(clipboard->text(), "if 1 < 2:\n    print(42)\n", 1500);
         QTRY_COMPARE(measure(page, "document.querySelectorAll('.copied').length"), 1.);
         QTest::mouseClick(window, Qt::LeftButton, {}, end);
-        auto *chapters = item(window->contentItem(), "chapters");
-        QVERIFY(chapters && !chapters->isVisible());
+        QVERIFY(!chapters->isVisible());
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_VERIFY(chapters->isVisible());
         QTRY_VERIFY(item(chapters, "chapter1"));
         const auto treeWidth = panel->width();
         const auto chapterWidth = chapters->width();
-        auto dragEdge = [&](QQuickItem *side, int dx) {
-            const auto start = side->mapToScene({side == panel ? side->width() : 0., 200.}).toPoint();
-            const auto end = start + QPoint(dx, 0);
-            QTest::mouseMove(window, start);
-            QTRY_COMPARE(window->cursor().shape(), Qt::SizeHorCursor);
-            QTest::mousePress(window, Qt::LeftButton, {}, start);
-            QTest::mouseMove(window, (start + end) / 2);
-            QTest::mouseMove(window, end);
-            QTest::mouseRelease(window, Qt::LeftButton, {}, end);
-        };
-        dragEdge(panel, 48);
+        reader.dragEdge(panel, 48);
         QCOMPARE(panel->width(), treeWidth + 48);
         QCOMPARE(chapters->width(), chapterWidth);
-        dragEdge(chapters, -24);
+        reader.dragEdge(chapters, -24);
         QCOMPARE(chapters->width(), chapterWidth + 24);
         QTRY_COMPARE(QSettings().value("treeWidth").toInt(), treeWidth + 48);
         QTRY_COMPARE(QSettings().value("chapterWidth").toInt(), chapterWidth + 24);
@@ -749,9 +782,9 @@ private slots:
         QVERIFY(chapters->isVisible());
         QTest::keyClick(window, Qt::Key_Home);
         QTRY_COMPARE(measure(page, "scrollY"), 0.);
-        click(1);
+        reader.click(1);
         QTRY_VERIFY(!chapters->isVisible());
-        click(0);
+        reader.click(0);
         QTRY_COMPARE(tree->property("rows").toInt(), 2);
         backend.selectTab(0);
         QTRY_VERIFY(chapters->isVisible());
@@ -776,23 +809,36 @@ private slots:
         QTRY_COMPARE(measure(page, "scrollY"), 0.);
         QTest::keyClick(window, Qt::Key_PageDown);
         QTRY_VERIFY(measure(page, "scrollY") > 100);
-        click(1);
+        reader.click(1);
         QTRY_COMPARE(measure(page, "scrollY"), 0.);
-        click(2);
+        reader.click(2);
         QTRY_VERIFY(measure(page, "scrollY") > 100);
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(!panel->isVisible());
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(panel->isVisible());
-        auto *toolbar = item(window->contentItem(), "settingsButton");
-        auto *header = item(window->contentItem(), "header");
+        QVERIFY2(reader.warnings.isEmpty(), qPrintable(reader.warnings.join('\n')));
+    }
+
+    void switchesTabsAndHidesTheToolbar() {
+        Reader reader;
+        reader.open();
+        if (QTest::currentTestFailed()) return;
+        auto &backend = *reader.backend;
+        const auto &library = reader.library;
+        auto *window = reader.window;
+        auto *page = reader.page, *panel = reader.panel, *chapters = reader.chapters,
+             *header = reader.header, *toolbar = reader.toolbar;
+        reader.expandFolder();
+        reader.click(1);
+        QTRY_VERIFY(backend.html().contains("answer"));
+        reader.click(2);
+        QTRY_VERIFY(measure(page, "document.body.scrollHeight") > 900);
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QTRY_VERIFY(measure(page, "scrollY") > 100);
         auto *zoomValue = item(window->contentItem(), "zoomValue");
-        QVERIFY(toolbar && header && zoomValue);
-        auto reveal = [&] {
-            QTest::mouseMove(window, {window->width() / 2, 4});
-            QTRY_COMPARE(header->opacity(), 1.);
-        };
-        reveal();
+        QVERIFY(zoomValue);
+        reader.reveal();
         auto *folder = item(window->contentItem(), "folder");
         QVERIFY(folder);
         const auto folderTop = folder->mapToScene({0., 0.}).y();
@@ -851,7 +897,7 @@ private slots:
         QVERIFY(!toolbar->isVisible());
         wheel(-120, Qt::ControlModifier);
         QTRY_COMPARE(zoomValue->property("text").toString(), "100%");
-        reveal();
+        reader.reveal();
         const auto percent = zoomValue->mapToScene({20., 15.}).toPoint();
         QTest::mouseMove(window, percent);
         auto *zoomHint = zoomValue->findChild<QObject *>("shortcutHint");
@@ -870,7 +916,7 @@ private slots:
         QVERIFY(panel->isVisible());
         QCOMPARE(page->width(), width);
         QCOMPARE(page->mapToScene({0., 0.}).y(), header->height());
-        click(1);
+        reader.click(1);
         QTRY_VERIFY(backend.html().contains("answer"));
         QTest::qWait(2250); // Longer than the hide delay and fade combined.
         QVERIFY(panel->isVisible() && toolbar->isVisible());
@@ -889,12 +935,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(panel->isVisible());
         QCOMPARE(page->width(), width);
-        reveal();
-        click(2);
+        reader.reveal();
+        reader.click(2);
         QTRY_VERIFY(backend.html().contains("Lecture"));
         QTRY_COMPARE(measure(page, "parseFloat(getComputedStyle(document.body).fontSize)"), 14.);
         QCOMPARE(measure(page, "parseFloat(getComputedStyle(document.querySelector('h1')).fontSize)"), 28.);
-        reveal();
+        reader.reveal();
         auto *closeTab = item(window->contentItem(), "closeTab1");
         QVERIFY(closeTab && closeTab->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, {}, closeTab->mapToScene({12., 12.}).toPoint());
@@ -914,7 +960,17 @@ private slots:
         QTRY_VERIFY(!panel->isVisible() && !toolbar->isVisible());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(panel->isVisible());
+        QVERIFY2(reader.warnings.isEmpty(), qPrintable(reader.warnings.join('\n')));
+    }
 
+    void previewsAndSavesThemesAndFonts() {
+        Reader reader;
+        reader.open();
+        if (QTest::currentTestFailed()) return;
+        auto &backend = *reader.backend;
+        auto *window = reader.window;
+        auto *page = reader.page, *tree = reader.tree, *panel = reader.panel, *toolbar = reader.toolbar;
+        reader.expandFolder();
         auto *preferences = window->findChild<QObject *>("preferences");
         QVERIFY(preferences);
         QTest::keyClick(window, Qt::Key_Minus, Qt::ControlModifier);
@@ -929,7 +985,7 @@ private slots:
         QTRY_VERIFY(!tree->hasActiveFocus());
 
         auto openOptions = [&] {
-            reveal();
+            reader.reveal();
             QTest::mouseClick(window, Qt::LeftButton, {}, toolbar->mapToScene({15., 15.}).toPoint());
             QTRY_VERIFY(window->findChild<QObject *>("options")->property("opened").toBool());
         };
@@ -1145,6 +1201,23 @@ private slots:
         selectOption("formatButton");
         QTRY_VERIFY(backend.property("formatted").toBool());
         QTRY_VERIFY(!backend.busy());
+        QVERIFY2(reader.warnings.isEmpty(), qPrintable(reader.warnings.join('\n')));
+    }
+
+    void findsTextAndOpensStaticPages() {
+        Reader reader;
+        reader.open();
+        if (QTest::currentTestFailed()) return;
+        auto &backend = *reader.backend;
+        const auto &library = reader.library;
+        const auto &dir = reader.dir;
+        auto *window = reader.window;
+        auto *page = reader.page, *tree = reader.tree, *chapters = reader.chapters, *header = reader.header;
+        backend.setFormatted(true);
+        QTRY_VERIFY(!backend.busy());
+        auto *preferences = window->findChild<QObject *>("preferences");
+        QVERIFY(preferences);
+        preferences->setProperty("mode", 1);
         auto *find = window->findChild<QObject *>("findBar");
         QVERIFY(find);
         QTest::keyClick(window, Qt::Key_Home);
@@ -1270,7 +1343,7 @@ private slots:
         QTRY_COMPARE(measure(page, "document.querySelectorAll('pre > button.copy').length"), 10.);
         QCOMPARE(measure(page, "document.querySelectorAll('h1').length"), 1.);
         window->resize(480, 640);
-        reveal();
+        reader.reveal();
         auto *strip = item(window->contentItem(), "tabStrip");
         QVERIFY(strip && strip->property("overflow").toBool());
         QTRY_VERIFY(strip->property("atXEnd").toBool());
@@ -1280,12 +1353,12 @@ private slots:
         QTRY_VERIFY(strip->property("atXEnd").toBool());
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_VERIFY(chapters->isVisible() && item(chapters, "chapter0"));
-        dragEdge(chapters, -200);
+        reader.dragEdge(chapters, -200);
         QCOMPARE(page->width(), window->width());
         QVERIFY(chapters->width() < window->width());
         QTest::mouseClick(window, Qt::LeftButton, {}, item(chapters, "chapter0")->mapToScene({40, 15}).toPoint());
         QTRY_VERIFY(!chapters->isVisible());
-        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QVERIFY2(reader.warnings.isEmpty(), qPrintable(reader.warnings.join('\n')));
     }
 };
 
