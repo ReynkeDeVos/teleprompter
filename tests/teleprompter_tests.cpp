@@ -44,11 +44,12 @@ QQuickItem *item(QQuickItem *from, const QString &name) {
     return nullptr;
 }
 
-// A hyprctl that answers with response.json beside it and counts its calls.
+// A hyprctl that answers with response.json beside it, then counts the call, so a
+// counted call never picks up a later response.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
-    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
-                       + "/response.json'\n");
+    write(command, "#!/bin/bash\ncat '" + directory.toUtf8() + "/response.json'\necho >> '" + directory.toUtf8()
+                       + "/calls'\n");
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
@@ -61,7 +62,7 @@ double measure(QQuickItem *view, const QString &script, uint world = 1) {
     auto callback = engine.evaluate("(box => value => { box.result = value })").call({result});
     QMetaObject::invokeMethod(view, "runJavaScript", Q_ARG(QString, script),
                               Q_ARG(uint, world), Q_ARG(QJSValue, callback));
-    if (!QTest::qWaitFor([&] { return result.hasProperty("result"); }, 1000)) return qQNaN();
+    if (!QTest::qWaitFor([&] { return result.hasProperty("result"); })) return qQNaN();
     return result.property("result").toNumber();
 }
 
