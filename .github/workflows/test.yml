@@ -37,7 +37,7 @@ jobs:
           locale-gen
 
       - name: Build
-        run: su tester -c bin/build
+        run: su tester -c "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc) bin/build"
 
       - name: Test
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'

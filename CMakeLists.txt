@@ -26,6 +26,9 @@ target_compile_options(teleprompter_core PUBLIC -Wall -Wextra)
 add_executable(teleprompter src/main.cpp src/resources.qrc)
 target_link_libraries(teleprompter PRIVATE teleprompter_core)
 
+# Optimizing the long test functions takes over half of a build and makes no test faster.
+set_source_files_properties(tests/teleprompter_tests.cpp PROPERTIES COMPILE_OPTIONS -O0)
+
 # The tests load the real Main.qml, so they carry the resources too.
 enable_testing()
 add_executable(teleprompter_tests tests/teleprompter_tests.cpp src/resources.qrc)
