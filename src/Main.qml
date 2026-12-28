@@ -239,7 +239,6 @@ ApplicationWindow {
         contentItem: RowLayout {
             TextField {
                 id: query
-                objectName: "findQuery"
                 Layout.fillWidth: true
                 placeholderText: "Find"
                 Accessible.name: "Find in document"
@@ -678,7 +677,7 @@ ApplicationWindow {
                 }
             }
             Keys.onReturnPressed: choose(currentRow)
-            Keys.onEscapePressed: { win.drawer = false; surface.forceActiveFocus() }
+            Keys.onEscapePressed: win.focusDocument()
             delegate: Rectangle {
                 id: entry
                 required property int row
@@ -952,10 +951,7 @@ ApplicationWindow {
                     saveDelay.restart()
                     linkHint.text = ""
                     if (!backend.path) win.revealTree()
-                    else {
-                        win.drawer = false
-                        surface.forceActiveFocus()
-                    }
+                    else win.focusDocument()
                 }
                 function onPickerFailed() { pickerError.open() }
             }
