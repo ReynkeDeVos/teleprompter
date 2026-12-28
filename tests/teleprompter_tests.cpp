@@ -70,8 +70,8 @@ struct Reader {
     QTemporaryDir dir, library;
     std::optional<Theme> theme;
     std::optional<Backend> backend;
-    std::optional<QQmlApplicationEngine> engine;
     QStringList warnings;
+    std::optional<QQmlApplicationEngine> engine;
     QQuickWindow *window = nullptr;
     QQuickItem *page = nullptr, *tree = nullptr, *panel = nullptr, *chapters = nullptr, *header = nullptr,
                *toolbar = nullptr;
@@ -174,7 +174,11 @@ class TeleprompterTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void initTestCase() {
+        QQuickStyle::setStyle("Material");
+        // CMakeLists.txt finds the test functions by their "void name() {" lines.
+        QCOMPARE(staticMetaObject.methodCount() - staticMetaObject.methodOffset(), FOUND_TESTS);
+    }
 
     void rendersAndFollowsAtomicSaves() {
         QTemporaryDir dir;
@@ -1213,8 +1217,6 @@ private slots:
         const auto &dir = reader.dir;
         auto *window = reader.window;
         auto *page = reader.page, *tree = reader.tree, *chapters = reader.chapters, *header = reader.header;
-        backend.setFormatted(true);
-        QTRY_VERIFY(!backend.busy());
         auto *preferences = window->findChild<QObject *>("preferences");
         QVERIFY(preferences);
         preferences->setProperty("mode", 1);
@@ -1297,7 +1299,6 @@ private slots:
         const auto dense = library.filePath("Code/dense.json");
         const auto json = QByteArray("[\"") + QByteArray(4096 * 15 - 4, 'a') + "some\",42]";
         QVERIFY(write(dense, json));
-        backend.setFormatted(false);
         backend.open(dense);
         QTRY_COMPARE(measure(page, "document.querySelectorAll('code[data-lazy] > span').length"), 16.);
         QTRY_VERIFY(measure(page, "CSS.highlights.has('s')", 0) == 1.);
@@ -1353,7 +1354,7 @@ private slots:
         QTRY_VERIFY(strip->property("atXEnd").toBool());
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_VERIFY(chapters->isVisible() && item(chapters, "chapter0"));
-        reader.dragEdge(chapters, -200);
+        reader.dragEdge(chapters, -300);
         QCOMPARE(page->width(), window->width());
         QVERIFY(chapters->width() < window->width());
         QTest::mouseClick(window, Qt::LeftButton, {}, item(chapters, "chapter0")->mapToScene({40, 15}).toPoint());
