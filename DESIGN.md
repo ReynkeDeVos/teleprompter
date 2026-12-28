@@ -49,7 +49,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Teleprompter
-Colors: primary: fallback-accent #FFD60A; neutral: fallback-page #0e0e10; primary: dark-accent #48A0C7; primary: light-accent #0069cc; neutral: fallback-text #e6e6e9; neutral: dark-page #121314 (+8 more in the sidecar)
+Colors: primary: fallback-accent #FFD60A; neutral: fallback-page #0e0e10; primary: dark-accent #48A0C7; primary: light-accent #0069cc; neutral: fallback-text #e6e6e9; neutral: dark-page #121314 (+8 more above)
 Fonts: -apple-system (body); JetBrainsMono NF (code)
 Type sizes: body 14px, code 1em
 Spacing: toolbar 8px, popup 10px, help 18px
