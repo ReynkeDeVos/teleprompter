@@ -47,7 +47,9 @@ int main(int argc, char *argv[]) {
     parser.addVersionOption();
     parser.addPositionalArgument("path", "Markdown, source file or directory", "[path ...]");
     parser.process(app);
-    const bool restored = backend.restore();
+    // A screenshot of a given file shows only that file, not the saved tabs.
+    const bool fileOnly = !parser.positionalArguments().isEmpty() && !qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT");
+    const bool restored = !fileOnly && backend.restore();
     if (!parser.positionalArguments().isEmpty()) {
         QList<QUrl> urls;
         for (const auto &path : parser.positionalArguments()) urls.append(QUrl::fromLocalFile(path));
